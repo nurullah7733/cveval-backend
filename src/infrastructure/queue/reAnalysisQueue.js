@@ -1,5 +1,5 @@
 const { Queue } = require("bullmq");
-const redis = require("../../utils/redis");
+const { redis } = require("../../utils/redis");
 
 const reAnalysisQueue = new Queue("resume-reanalysis", {
   connection: redis,

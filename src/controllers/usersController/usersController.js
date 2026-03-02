@@ -1,6 +1,7 @@
 // controllers/user/createUserController.js
 const { clerkClient, getAuth } = require("@clerk/express");
 const userModel = require("../../models/userModel");
+const { safeGet, safeSet, safeDel } = require("../../utils/redis");
 
 exports.createUserController = async (req, res) => {
   try {
@@ -51,7 +52,7 @@ exports.createUserController = async (req, res) => {
     );
 
     // User update to cache clear
-    await redis.del(`user:me:${user.id}`);
+    await safeDel(`user:me:${user.id}`);
 
     return res.status(200).json({ status: "success", data: doc });
   } catch (error) {
@@ -71,7 +72,7 @@ exports.meUserController = async (req, res) => {
   const cacheKey = `user:me:${userId}`;
 
   // Cache check
-  const cached = await redis.get(cacheKey);
+  const cached = await safeGet(cacheKey);
   if (cached) return res.status(200).json(JSON.parse(cached));
 
   // Fresh profile from Clerk
@@ -86,10 +87,10 @@ exports.meUserController = async (req, res) => {
       .lean();
 
     // Cache save — 10 minutes
-    await redis.setex(
+    await safeSet(
       cacheKey,
-      300,
       JSON.stringify({ status: "success", data: userData }),
+      300,
     );
 
     return res.status(200).json({ status: "success", data: userData });

@@ -1,6 +1,6 @@
 const { extractTextSmart } = require("../../utils/extractText");
 const { verifyFileSignature } = require("../../utils/verifyFileSignature");
-const redis = require("../../utils/redis");
+const { redis, safeGet, safeSet, safeDel } = require("../../utils/redis");
 const analysisQueue = require("../../infrastructure/queue/analysisQueue");
 
 const mongoose = require("mongoose");
@@ -205,7 +205,7 @@ exports.getAnalysisHistoryController = async (req, res) => {
     }
 
     // Cache check
-    const cached = await redis.get(cacheKey);
+    const cached = await safeGet(cacheKey);
     if (cached) {
       return res.status(200).json(JSON.parse(cached));
     }
@@ -250,7 +250,7 @@ exports.getAnalysisHistoryController = async (req, res) => {
     };
 
     // Cache save — 10 minutes
-    await redis.setex(cacheKey, 600, JSON.stringify(result));
+    await safeSet(cacheKey, result, 600);
 
     return res.status(200).json(result);
   } catch (e) {
@@ -267,7 +267,7 @@ exports.getAnalysisVersionController = async (req, res) => {
     const cacheKey = `analysis:version:${userId}:${analysisId}`;
 
     // Cache check
-    const cached = await redis.get(cacheKey);
+    const cached = await safeGet(cacheKey);
     if (cached) {
       return res.status(200).json(JSON.parse(cached));
     }
@@ -284,7 +284,7 @@ exports.getAnalysisVersionController = async (req, res) => {
     const result = { status: "success", data: analysis };
 
     // Cache save — 30 minutes (individual version less likely to change, so longer cache)
-    await redis.setex(cacheKey, 1800, JSON.stringify(result));
+    await safeSet(cacheKey, result, 1800);
 
     return res.status(200).json(result);
   } catch (e) {
@@ -315,7 +315,7 @@ exports.getDetailedComparisonController = async (req, res) => {
     }
 
     // Cache check
-    const cached = await redis.get(cacheKey);
+    const cached = await safeGet(cacheKey);
     if (cached) {
       console.log("Detailed comparison cache hit");
       return res.status(200).json(JSON.parse(cached));
@@ -378,7 +378,7 @@ exports.getDetailedComparisonController = async (req, res) => {
     };
 
     // Cache save — 15 minutes
-    await redis.setex(cacheKey, 900, JSON.stringify(result));
+    await safeSet(cacheKey, result, 900);
 
     return res.status(200).json(result);
   } catch (e) {
@@ -401,7 +401,7 @@ exports.getAllResumesController = async (req, res) => {
   ];
   try {
     // Step 1: Cache check
-    const cached = await redis.get(cacheKey);
+    const cached = await safeGet(cacheKey);
     if (cached) {
       return res.status(200).json(JSON.parse(cached));
     }
@@ -410,7 +410,7 @@ exports.getAllResumesController = async (req, res) => {
     const allResumesData = await listService(req, resumeModel, searchArray);
 
     // Step 3: Cache save — 5 minutes
-    await redis.setex(cacheKey, 300, JSON.stringify(allResumesData));
+    await safeSet(cacheKey, allResumesData, 300);
 
     return res.status(200).json(allResumesData);
   } catch (e) {
@@ -435,7 +435,7 @@ exports.getDetailsAResumesController = async (req, res) => {
   };
   try {
     //Cache check
-    const cached = await redis.get(cacheKey);
+    const cached = await safeGet(cacheKey);
     if (cached) {
       return res.status(200).json(JSON.parse(cached));
     }
@@ -448,7 +448,7 @@ exports.getDetailsAResumesController = async (req, res) => {
     );
 
     // Cache save - 10 minutes
-    await redis.setex(cacheKey, 600, JSON.stringify(resumesData));
+    await safeSet(cacheKey, resumesData, 600);
 
     return res.status(200).json(resumesData);
   } catch (e) {
@@ -491,8 +491,7 @@ exports.deleteAResumesController = async (req, res) => {
     }
 
     // Cache invalidation
-    const keys = await redis.keys(`resume*:${userId}:*`);
-    if (keys.length > 0) await redis.del(...keys);
+    await safeDel(`resume*:${userId}:*`);
 
     return res.status(200).json({
       status: "success",

@@ -1,6 +1,6 @@
 // src/workers/resumeReAnalysisWorker.js
 const { Worker } = require("bullmq");
-const redis = require("../utils/redis");
+const { redis, safeDel } = require("../utils/redis");
 const mongoose = require("mongoose");
 
 const { chatGenerate } = require("../LLM/llm");
@@ -184,8 +184,7 @@ const reAnalysisWorker = new Worker(
       });
 
       // Cache invalidate
-      const keys = await redis.keys(`analysis*:${userId}:*`);
-      if (keys.length > 0) await redis.del(...keys);
+      await safeDel(`analysis*:${userId}:*`);
 
       return {
         resumeId: previousAnalysis.resumeData._id,

@@ -1,5 +1,5 @@
 const { Worker } = require("bullmq");
-const redis = require("../utils/redis");
+const { redis, safeDel } = require("../utils/redis");
 const fs = require("fs");
 const mongoose = require("mongoose");
 
@@ -165,8 +165,7 @@ const worker = new Worker(
         message: "Analysis complete!",
       });
 
-      const keys = await redis.keys(`resumes:${userId}:*`);
-      if (keys.length > 0) await redis.del(...keys);
+      await safeDel(`resumes:${userId}:*`);
 
       return {
         id: savedResume._id,
