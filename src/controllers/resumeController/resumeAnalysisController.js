@@ -272,7 +272,7 @@ exports.getAnalysisVersionController = async (req, res) => {
       return res.status(200).json(JSON.parse(cached));
     }
 
-    const analysis = await analysisModel.findById(analysisId);
+    const analysis = await analysisModel.findById(analysisId).lean();
 
     if (!analysis) {
       return res.status(404).json({
@@ -321,27 +321,31 @@ exports.getDetailedComparisonController = async (req, res) => {
       return res.status(200).json(JSON.parse(cached));
     }
 
-    const resume = await resumeModel.findOne({
-      _id: resumeId,
-      clerkUserId: userId,
-    });
+    const resume = await resumeModel
+      .findOne({
+        _id: resumeId,
+        clerkUserId: userId,
+      })
+      .lean();
 
     if (!resume) {
       return res.status(400).json({ status: "fail", data: "Resume not found" });
     }
 
-    const currentAnalysis = await analysisModel.findById(
-      resume.latestAnalysisId,
-    );
+    const currentAnalysis = await analysisModel
+      .findById(resume.latestAnalysisId)
+      .lean();
 
     let previousAnalysis;
     if (compareWith === "previous") {
-      previousAnalysis = await analysisModel.findOne({
-        filename: currentAnalysis.filename,
-        version: currentAnalysis.version - 1,
-      });
+      previousAnalysis = await analysisModel
+        .findOne({
+          filename: currentAnalysis.filename,
+          version: currentAnalysis.version - 1,
+        })
+        .lean();
     } else {
-      previousAnalysis = await analysisModel.findById(compareWith);
+      previousAnalysis = await analysisModel.findById(compareWith).lean();
     }
 
     if (!previousAnalysis) {
@@ -458,10 +462,12 @@ exports.deleteAResumesController = async (req, res) => {
   let id = req.params.id;
   let userId = req?.user?.userId;
   try {
-    const resumeData = await resumeModel.find({
-      _id: id,
-      clerkUserId: userId,
-    });
+    const resumeData = await resumeModel
+      .find({
+        _id: id,
+        clerkUserId: userId,
+      })
+      .lean();
 
     const fileUrl = resumeData[0]?.fileUrl;
     if (!resumeData[0]) {

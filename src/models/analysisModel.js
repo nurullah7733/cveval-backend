@@ -16,7 +16,7 @@ const ScoresSchema = new Schema(
   {
     overall: { type: Number, min: 0, max: 100, required: true },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const BreakdownSchema = new Schema(
@@ -26,7 +26,7 @@ const BreakdownSchema = new Schema(
     keywords: { type: Number, min: 0, max: 100, required: true, default: 0 },
     experience: { type: Number, min: 0, max: 100, required: true, default: 0 },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const JobFitSchema = new Schema(
@@ -48,7 +48,7 @@ const JobFitSchema = new Schema(
     },
     benchmark: StringOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const InterviewSchema = new Schema(
@@ -58,7 +58,7 @@ const InterviewSchema = new Schema(
     benchmark: StringOrNull,
     confidence: { type: Number, min: 0, max: 1, default: null },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const SalaryRecommendedAskSchema = new Schema(
@@ -66,7 +66,7 @@ const SalaryRecommendedAskSchema = new Schema(
     min: IntOrNull,
     max: IntOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const SalarySchema = new Schema(
@@ -85,7 +85,7 @@ const SalarySchema = new Schema(
     deltaToMedianPct: NumOrNull,
     recommendedAsk: { type: SalaryRecommendedAskSchema, default: null },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const SuggestionSchema = new Schema(
@@ -107,7 +107,7 @@ const SuggestionSchema = new Schema(
     },
     priority: { type: Number, min: 1, max: 3, required: true, default: 1 },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const OptimizationSchema = new Schema(
@@ -118,7 +118,7 @@ const OptimizationSchema = new Schema(
     achievements: { type: [String], default: [] },
     keywordGaps: { type: [String], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const CareerPathSchema = new Schema(
@@ -130,7 +130,7 @@ const CareerPathSchema = new Schema(
     },
     accelerators: { type: [String], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const TrendsSchema = new Schema(
@@ -144,7 +144,7 @@ const TrendsSchema = new Schema(
     note: StringOrNull,
     monthlyGrowth: StringOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const MarketInsightsSchema = new Schema(
@@ -159,7 +159,7 @@ const MarketInsightsSchema = new Schema(
     optimalTiming: StringOrNull,
     demandDrivers: { type: [String], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 // --- resume sections ---
@@ -173,7 +173,7 @@ const PersonalInfoSchema = new Schema(
     github: StringOrNull,
     portfolio: StringOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const SummarySchema = new Schema(
@@ -182,7 +182,7 @@ const SummarySchema = new Schema(
     experienceYears: { type: Number, default: null },
     keyPoints: { type: [String], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ExperienceItemSchema = new Schema(
@@ -197,7 +197,7 @@ const ExperienceItemSchema = new Schema(
     responsibilities: { type: [String], default: [] },
     achievements: { type: [String], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const EducationItemSchema = new Schema(
@@ -210,7 +210,7 @@ const EducationItemSchema = new Schema(
     relevantCoursework: { type: [String], default: [] },
     honors: { type: [String], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const SkillsSchema = new Schema(
@@ -223,7 +223,7 @@ const SkillsSchema = new Schema(
     soft: { type: [String], default: [] },
     languages: { type: [String], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ProjectItemSchema = new Schema(
@@ -237,7 +237,7 @@ const ProjectItemSchema = new Schema(
     keyFeatures: { type: [String], default: [] },
     impact: StringOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const CertificationItemSchema = new Schema(
@@ -256,7 +256,7 @@ const CertificationItemSchema = new Schema(
     credentialId: StringOrNull,
     url: StringOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const AwardItemSchema = new Schema(
@@ -266,7 +266,7 @@ const AwardItemSchema = new Schema(
     date: StringOrNull,
     description: StringOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const PublicationItemSchema = new Schema(
@@ -277,7 +277,7 @@ const PublicationItemSchema = new Schema(
     url: StringOrNull,
     authors: { type: [String], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const VolunteerItemSchema = new Schema(
@@ -288,7 +288,7 @@ const VolunteerItemSchema = new Schema(
     description: StringOrNull,
     impact: StringOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const AdditionalSchema = new Schema(
@@ -298,7 +298,7 @@ const AdditionalSchema = new Schema(
     references: { type: [String], default: [] },
     other: { type: [String], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ResumeSectionsSchema = new Schema(
@@ -315,7 +315,7 @@ const ResumeSectionsSchema = new Schema(
     volunteer: { type: [VolunteerItemSchema], default: [] },
     additional: { type: AdditionalSchema, default: null },
   },
-  { _id: false }
+  { _id: false },
 );
 
 // --- premium insights ---
@@ -324,7 +324,7 @@ const ATSMissingItemSchema = new Schema(
     term: { type: String, required: false, default: null },
     weight: { type: Number, min: 0, max: 1, required: true, default: 0 },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ATSCoverageSchema = new Schema(
@@ -344,7 +344,7 @@ const ATSCoverageSchema = new Schema(
       default: [],
     },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const SkillGapSchema = new Schema(
@@ -352,7 +352,7 @@ const SkillGapSchema = new Schema(
     skill: { type: String, required: false, default: null },
     severity: { type: Number, min: 0, max: 100, required: true, default: 0 },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ImpactItemSchema = new Schema(
@@ -361,7 +361,7 @@ const ImpactItemSchema = new Schema(
     score: { type: Number, min: 0, max: 100, required: false, default: 0 },
     evidence: { type: String, required: false, default: null },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const SalaryPercentilesSchema = new Schema(
@@ -371,7 +371,7 @@ const SalaryPercentilesSchema = new Schema(
     p75: { type: Number, required: true, default: 0 },
     currency: { type: String, required: false, default: null },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const TrendDrilldownSchema = new Schema(
@@ -382,7 +382,7 @@ const TrendDrilldownSchema = new Schema(
     },
     risingSkills: { type: [String], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ShortlistItemSchema = new Schema(
@@ -390,7 +390,7 @@ const ShortlistItemSchema = new Schema(
     title: { type: String, required: false, default: null },
     requirements: { type: [String], required: false, default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ManagerViewSchema = new Schema(
@@ -399,7 +399,7 @@ const ManagerViewSchema = new Schema(
     redFlags: { type: [String], default: [] },
     mustHaveCoverage: { type: Number, min: 0, max: 100, default: null },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const PremiumInsightsSchema = new Schema(
@@ -419,7 +419,7 @@ const PremiumInsightsSchema = new Schema(
     shortlist: { type: [ShortlistItemSchema], default: [] },
     redFlags: { type: [String], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 // --- improvements ---
@@ -433,7 +433,7 @@ const ImprovementsExperienceItemSchema = new Schema(
     afterPeriod: StringOrNull,
     afterBullets: { type: [String], required: true, default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ImprovementsSkillsSchema = new Schema(
@@ -450,7 +450,7 @@ const ImprovementsSkillsSchema = new Schema(
       required: false,
     },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ImprovementsProjectItemSchema = new Schema(
@@ -461,7 +461,7 @@ const ImprovementsProjectItemSchema = new Schema(
     tech: { type: [String], default: [] },
     url: StringOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ImprovementsEducationItemSchema = new Schema(
@@ -470,7 +470,7 @@ const ImprovementsEducationItemSchema = new Schema(
     institution: StringOrNull,
     graduationYear: StringOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ImprovementsCertItemSchema = new Schema(
@@ -489,7 +489,7 @@ const ImprovementsCertItemSchema = new Schema(
     credentialId: StringOrNull,
     url: StringOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ImprovementsAwardItemSchema = new Schema(
@@ -498,7 +498,7 @@ const ImprovementsAwardItemSchema = new Schema(
     issuer: StringOrNull,
     date: StringOrNull,
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ImprovementsOpSchema = new Schema(
@@ -507,7 +507,7 @@ const ImprovementsOpSchema = new Schema(
     path: { type: String, required: false },
     value: { type: Schema.Types.Mixed, default: undefined },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ImprovementsSchema = new Schema(
@@ -533,7 +533,7 @@ const ImprovementsSchema = new Schema(
           why: StringOrNull,
           keywordsAdded: { type: [String], default: [] },
         },
-        { _id: false }
+        { _id: false },
       ),
       required: false,
     },
@@ -545,7 +545,7 @@ const ImprovementsSchema = new Schema(
     awards: { type: [ImprovementsAwardItemSchema], default: [] },
     ops: { type: [ImprovementsOpSchema], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 // --- model meta ---
@@ -555,7 +555,7 @@ const ModelMetaSchema = new Schema(
     model: { type: String, required: false },
     promptVersion: { type: String, required: false },
   },
-  { _id: false }
+  { _id: false },
 );
 
 // --- top-level Analysis ---
@@ -615,15 +615,20 @@ const AnalysisSchema = new Schema(
     timestamps: true,
     versionKey: false,
     strict: true, // reject unknown keys at Mongo level too
-  }
+  },
 );
 
-// Useful indexes (optional)
+// Useful indexes
 AnalysisSchema.index({ createdAt: -1 });
 AnalysisSchema.index({ "modelMeta.promptVersion": 1 });
 AnalysisSchema.index({ region: 1, industry: 1 });
 AnalysisSchema.index({ "salary.region": 1 });
 AnalysisSchema.index({ resumeId: 1 });
+
+AnalysisSchema.index({ resumeId: 1, createdAt: -1 });
+AnalysisSchema.index({ resumeId: 1, isLatest: 1 });
+AnalysisSchema.index({ resumeId: 1, version: -1 });
+AnalysisSchema.index({ provider: 1 });
 
 // Normalize issuer: if string, keep as string; if array, keep array; else null
 // (Optional) you can add setters if you want to always coerce to array:

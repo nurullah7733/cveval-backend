@@ -19,7 +19,7 @@ exports.createCheckoutSessionController = async (req, res) => {
       return res.status(401).json({ status: "unauthorized" });
     }
 
-    const user = await userModel.findOne({ clerkUserId: userId });
+    const user = await userModel.findOne({ clerkUserId: userId }).lean();
     if (!user) {
       return res.status(404).json({ status: "fail", data: "User not found" });
     }
@@ -66,7 +66,7 @@ exports.createCheckoutSessionController = async (req, res) => {
 exports.createBillingPortalSessionController = async (req, res) => {
   const { userId } = req.user;
   try {
-    const userDb = await userModel.findOne({ clerkUserId: userId });
+    const userDb = await userModel.findOne({ clerkUserId: userId }).lean();
     if (!userDb || !userDb.stripeCustomerId) {
       return res
         .status(400)

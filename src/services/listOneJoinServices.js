@@ -2,14 +2,13 @@ const listOneJoinService = async (
   Request,
   DataModel,
   searchArray,
-  joinStage1
+  joinStage1,
 ) => {
   let pageNo = Number(Request.params.pageNo);
   let perPage = Number(Request.params.perPage);
   let searchKeyword = Request.params.searchKeyword;
   let skipRow = (pageNo - 1) * perPage;
-  //   let userId = req?.user?.userId;
-  let userId = "test-123+1757268600168";
+  let userId = req?.user?.userId;
 
   try {
     let data;

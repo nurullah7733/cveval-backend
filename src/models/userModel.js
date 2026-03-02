@@ -44,8 +44,14 @@ var userSchema = new mongoose.Schema(
     },
   },
 
-  { versionKey: false, timestamps: true }
+  { versionKey: false, timestamps: true },
 );
+
+userSchema.index({ clerkUserId: 1 });
+userSchema.index({ email: 1 });
+userSchema.index({ "subscription.status": 1 });
+userSchema.index({ createdAt: -1 });
+userSchema.index({ stripeCustomerId: 1 });
 
 const UserModel = mongoose.model("users", userSchema);
 module.exports = UserModel;
