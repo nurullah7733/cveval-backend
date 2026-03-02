@@ -1,30 +1,23 @@
-const fs = require("fs");
 const { extractTextSmart } = require("../../utils/extractText");
 const { verifyFileSignature } = require("../../utils/verifyFileSignature");
-const cleanPdfRawText = require("../../utils/cleanPdfRawText");
-const { chatGenerate } = require("../../LLM/llm");
-const safeJson = require("../../utils/safeJson");
+const redis = require("../../utils/redis");
+const analysisQueue = require("../../infrastructure/queue/analysisQueue");
 
 const mongoose = require("mongoose");
 
-const { buildObjectKey } = require("../../utils/buildObjectKeyForPdfName");
-const { uploadFileToS3, s3, deleteFileFromS3 } = require("../../utils/s3");
-const { analysisZ } = require("../../zod/analysisSchema");
+const { s3, deleteFileFromS3 } = require("../../utils/s3");
+
 const analysisModel = require("../../models/analysisModel");
 const resumeModel = require("../../models/resumeModel");
-const { buildMessages } = require("../../LLM/analysisPrompt");
-const { ReAnalysisBuildMessages } = require("../../LLM/reAnalysisPrompt");
 
-const {
-  MaterializePromptBuildMessages,
-} = require("../../LLM/materializePrompt");
+const {} = require("../../LLM/materializePrompt");
 const listService = require("../../services/listServices");
 
 const getDetailsByIdOneJoinService = require("../../services/getDetailsByOneJoinServices");
 const {
-  generateComparison,
   generateDetailedComparison,
 } = require("../../utils/resumeAnalysisComparison");
+const reAnalysisQueue = require("../../infrastructure/queue/reAnalysisQueue");
 
 // Analysis Controller
 exports.resumeAnalysisController = async (req, res) => {
@@ -32,8 +25,7 @@ exports.resumeAnalysisController = async (req, res) => {
     req.body;
 
   let tmpPath;
-  const session = await mongoose.startSession(); // Start Transaction session
-  let transationStarted = false;
+
   try {
     const userId = req?.user?.userId;
 
@@ -45,158 +37,57 @@ exports.resumeAnalysisController = async (req, res) => {
 
     tmpPath = req.file.path;
 
+    // File type verify
     const fileType = await verifyFileSignature(tmpPath);
     if (fileType === "UNKNOWN") {
       return res.status(422).json({
         status: "fail",
-        data: "File is not a valid PDF, DOCX, or TXT (signature mismatch).",
+        data: "File is not a valid PDF, DOCX, or TXT.",
       });
     }
 
+    // Text extract
     const rawText = await extractTextSmart(tmpPath);
     if (!rawText || rawText.trim().length < 30) {
       return res.status(422).json({
         status: "fail",
-        data: "PDF seems scanned or empty. No selectable text found.",
+        data: "PDF seems scanned or empty.",
         fix: "Try OCR or upload a text-based PDF.",
       });
     }
-    const clnText = rawText ? cleanPdfRawText(rawText) : "";
 
-    const messages = buildMessages(
-      clnText,
+    // Queue job add — instant return
+    const job = await analysisQueue.add("analyze", {
+      tmpPath,
+      rawText,
+      userId,
+      fileInfo: {
+        filename: req.file.filename,
+        originalname: req.file.originalname,
+        mimetype: req.file.mimetype,
+        size: req.file.size,
+      },
       jdText,
       region,
       industry,
       actor,
       persona,
-      desiredSalary
-    );
-    const { provider, text } = await chatGenerate({
-      messages,
-      use: llmName || process.env.PROVIDER || "mistral",
-      useStructuredOutput: true,
+      desiredSalary,
+      llmName,
     });
 
-    const cleanJson = safeJson(text);
-
-    const uploadResult = await uploadFileToS3(
-      s3,
-      tmpPath,
-      process.env.HETZNER_S3_BUCKET,
-      buildObjectKey({
-        userId: userId,
-        fileOriginalName: req.file.originalname,
-      }),
-      req.file.mimetype,
-      userId,
-      req.file.originalname
-    );
-
-    const parsed = analysisZ.parse(cleanJson);
-    parsed.filename = req?.file?.filename;
-    parsed.version = 1;
-    parsed.isLatest = true;
-
-    // Start Transaction
-    session.startTransaction();
-    transationStarted = true;
-
-    // STEP 1: First Resume save (WITHOUT latestAnalysisId)
-    const [saveResumeToDBResult] = await resumeModel.create(
-      [
-        {
-          clerkUserId: userId,
-          provider: provider,
-          filename: req?.file?.filename,
-          fileUrl: uploadResult?.Location,
-          originalFilename: req?.file?.originalname,
-          fileType: req?.file?.mimetype,
-          size: req?.file?.size,
-
-          target: {
-            actor: parsed?.actor,
-            region: parsed?.region,
-            lastJdText: parsed?.jdText,
-            industry: parsed?.industry,
-            persona: parsed?.persona,
-            lastDesiredSalary: parsed?.desiredSalary,
-          },
-
-          resumeSections: {
-            clnRawText: clnText,
-            personalInfo: parsed?.resumeSections?.personalInfo,
-            summary: parsed?.resumeSections?.summary,
-            experience: parsed?.resumeSections?.experience,
-            education: parsed?.resumeSections?.education,
-            skills: parsed?.resumeSections?.skills,
-            projects: parsed?.resumeSections?.projects,
-            certifications: parsed?.resumeSections?.certifications,
-            awards: parsed?.resumeSections?.awards,
-            publications: parsed?.resumeSections?.publications,
-            volunteer: parsed?.resumeSections?.volunteer,
-            additional: parsed?.resumeSections?.additional,
-          },
-        },
-      ],
-      { session }
-    );
-
-    // STEP 2: Analysis save (WITH resumeId)
-    parsed.resumeId = saveResumeToDBResult._id;
-    parsed.provider = provider;
-
-    const [saveAnalysisToDBResult] = await analysisModel.create([parsed], {
-      session,
-    });
-
-    if (!saveAnalysisToDBResult) {
-      throw new Error("Failed to save analysis to database.");
-    }
-
-    // STEP 3: Resume update (latestAnalysisId + analysisHistory)
-    await resumeModel.findByIdAndUpdate(
-      saveResumeToDBResult._id,
-      {
-        latestAnalysisId: saveAnalysisToDBResult._id,
-        $push: { analysisHistory: saveAnalysisToDBResult._id },
+    // Instant response
+    return res.status(200).json({
+      status: "processing",
+      message: "Analysis queued successfully",
+      data: {
+        jobId: job.id,
+        filename: req.file.originalname,
       },
-      { session }
-    );
-
-    // Transaction commit
-    await session.commitTransaction();
-    transationStarted = false;
-
-    return res.json({
-      id: saveResumeToDBResult?._id,
-      analysisId: saveAnalysisToDBResult?._id,
-      fileUrl: uploadResult?.Location,
-      name: req.file.originalname,
-      storedAs: req.file.filename,
-      path: req.file.path,
-      size: +(req.file.size / 1_000_000).toFixed(2),
-      provider,
-      analysisResult: parsed,
-      comparison: null,
-      meta: { chars: rawText.length },
     });
   } catch (e) {
-    // If Error transaction rollback
-    if (transationStarted) {
-      await session.abortTransaction();
-    }
-    console.error("Transaction failed:", e);
+    console.error("Queue failed:", e);
     return res.status(400).json({ status: "fail", data: e.message });
-  } finally {
-    session.endSession();
-
-    // Temp file delete
-    try {
-      if (tmpPath) await fs.promises.unlink(tmpPath);
-    } catch {
-      console.error("Failed to delete temp file:", tmpPath);
-    }
   }
 };
 
@@ -213,12 +104,11 @@ exports.resumeReAnalysisController = async (req, res) => {
     desiredSalary,
     llmName,
   } = req.body;
-  const session = await mongoose.startSession();
-  let transationStarted = false;
+
   try {
     const userId = req?.user?.userId;
 
-    // ✅ Validation
+    // Validation
     if (!analysisId) {
       return res.status(400).json({
         status: "fail",
@@ -247,7 +137,7 @@ exports.resumeReAnalysisController = async (req, res) => {
       });
     }
 
-    // ✅ STEP 2: Security Check - User ownership verify
+    // Security Check - User ownership verify
     if (previousAnalysis?.[0].resumeData?.clerkUserId !== userId) {
       return res.status(400).json({
         status: "fail",
@@ -255,7 +145,7 @@ exports.resumeReAnalysisController = async (req, res) => {
       });
     }
 
-    // ✅ STEP 3: clnRawText
+    // clnRawText
     const resumeRawClnText =
       previousAnalysis[0].resumeData?.resumeSections?.clnRawText;
 
@@ -265,151 +155,38 @@ exports.resumeReAnalysisController = async (req, res) => {
         data: "Resume raw text not found for reanalysis",
       });
     }
-
-    // STEP 4: Materialize
+    // prevImprovements is -> improvements: summary, experience, skills, projects, education, certifications, awards. From old analysis
     const prevImprovementsJsonString = prevImprovements
       ? JSON.stringify(prevImprovements)
       : null;
 
-    const materializedMessages = MaterializePromptBuildMessages(
+    // Queue job add — instant return
+    const job = await reAnalysisQueue.add("reanalyze", {
+      userId,
+      analysisId,
+      previousAnalysis: previousAnalysis[0], // in worker
       resumeRawClnText,
-      prevImprovementsJsonString
-    );
-
-    const { provider: materializedProvider, text: materializedText } =
-      await chatGenerate({
-        messages: materializedMessages,
-        use: "mistral", // don't use any LLM without mistral (becouse openai missing data here don't materiallized full data)
-        useStructuredOutput: true,
-      });
-
-    const materializedTextCleanJson = safeJson(materializedText);
-    const updatedMessyTextToMaterializeText =
-      materializedTextCleanJson?.updatedMessyTextToMaterializeText;
-    // STEP 5: New Analysis generate
-    const messages = ReAnalysisBuildMessages(
-      updatedMessyTextToMaterializeText,
+      prevImprovementsJsonString,
       jdText,
       region,
       industry,
       actor,
       persona,
       desiredSalary,
-      prevImprovementsJsonString
-    );
-
-    const { provider: reAnalysisProvider, text: reAnalysisText } =
-      await chatGenerate({
-        messages,
-        use: llmName || process.env.PROVIDER || "mistral",
-        useStructuredOutput: true,
-      });
-
-    const cleanJson = safeJson(reAnalysisText);
-
-    const parsed = analysisZ.parse(cleanJson);
-
-    // STEP 6: Transaction
-    session.startTransaction();
-    transationStarted = true;
-
-    // STEP 7: Previous analysis update (isLatest = false)
-    await analysisModel.updateOne(
-      { _id: previousAnalysis[0]._id },
-      { isLatest: false },
-      { session }
-    );
-
-    // STEP 8: New analysis save
-
-    const latestAnalysis = await analysisModel
-      .findOne({ resumeId: previousAnalysis[0].resumeId })
-      .sort({ version: -1 })
-      .select("version")
-      .session(session)
-      .lean();
-
-    const newVersion = latestAnalysis.version + 1;
-    parsed.filename = previousAnalysis[0].filename;
-    parsed.version = newVersion;
-    parsed.previousAnalysisId = previousAnalysis[0]._id;
-    parsed.resumeId = previousAnalysis[0].resumeId; // Same resume reference
-    parsed.isLatest = true;
-    parsed.provider = reAnalysisProvider;
-
-    const [saveAnalysisToDBResult] = await analysisModel.create([parsed], {
-      session,
+      llmName,
     });
 
-    // STEP 9: Version cleanup - Keep only last 3 versions
-    const allVersions = await analysisModel
-      .find({ resumeId: previousAnalysis[0].resumeId })
-      .sort({ version: -1 })
-      .session(session);
-
-    let idsToDelete = [];
-    if (allVersions.length > 3) {
-      const versionsToDelete = allVersions.slice(3);
-      idsToDelete = versionsToDelete.map((v) => v._id);
-
-      await analysisModel.deleteMany(
-        { _id: { $in: idsToDelete } },
-        { session }
-      );
-      console.log(`Deleted ${idsToDelete.length} old analysis versions`);
-    }
-
-    // STEP 10: Resume update
-    const recentAnalysisIds = allVersions
-      .slice(0, 3)
-      .map((v) => v._id)
-      .filter((id) => !idsToDelete.some((delId) => delId.equals(id)));
-
-    await resumeModel.findByIdAndUpdate(
-      previousAnalysis[0].resumeData._id,
-      {
-        latestAnalysisId: saveAnalysisToDBResult._id,
-        analysisHistory: recentAnalysisIds,
-        provider: reAnalysisProvider,
-        "target.actor": parsed?.actor,
-        "target.region": parsed?.region,
-        "target.lastJdText": parsed?.jdText,
-        "target.industry": parsed?.industry,
-        "target.persona": parsed?.persona,
-        "target.lastDesiredSalary": parsed?.desiredSalary,
-      },
-      { session }
-    );
-
-    //  STEP 11: Transaction commit
-    await session.commitTransaction();
-    transationStarted = false;
-    // STEP 12: Comparison generate
-    const comparisonData = generateComparison(previousAnalysis[0], parsed);
-
-    return res.json({
-      resumeId: previousAnalysis[0].resumeData._id,
-      analysisId: saveAnalysisToDBResult._id,
-      version: newVersion,
-      previousVersion: previousAnalysis[0].version,
-      provider: reAnalysisProvider,
-      analysisResult: parsed,
-      comparison: comparisonData,
-      meta: {
-        chars: resumeRawClnText.length,
-        deletedVersions: idsToDelete.length,
+    return res.status(202).json({
+      status: "processing",
+      message: "Re-analysis queued successfully",
+      data: {
+        jobId: job.id,
+        analysisId,
       },
     });
   } catch (e) {
-    //  Error to transaction rollback
-    if (transationStarted) {
-      await session.abortTransaction();
-    }
-    console.error("Reanalysis failed:", e);
+    console.error("ReAnalysis queue failed:", e);
     return res.status(400).json({ status: "fail", data: e.message });
-  } finally {
-    // End Session
-    session.endSession();
   }
 };
 
@@ -418,12 +195,19 @@ exports.getAnalysisHistoryController = async (req, res) => {
   try {
     const { resumeId } = req.params;
     const userId = req?.user?.userId;
+    const cacheKey = `analysis:history:${userId}:${resumeId}`;
 
     if (!mongoose.Types.ObjectId.isValid(resumeId)) {
       return res.status(400).json({
         status: "fail",
         data: "Invalid resume ID in analysis history",
       });
+    }
+
+    // Cache check
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      return res.status(200).json(JSON.parse(cached));
     }
 
     const resume = await resumeModel.aggregate([
@@ -460,10 +244,15 @@ exports.getAnalysisHistoryController = async (req, res) => {
       },
     ]);
 
-    return res.json({
+    const result = {
       status: "success",
       history: resume[0]?.versions?.sort((a, b) => b.version - a.version) || [],
-    });
+    };
+
+    // Cache save — 10 minutes
+    await redis.setex(cacheKey, 600, JSON.stringify(result));
+
+    return res.status(200).json(result);
   } catch (e) {
     console.error(e);
     return res.status(400).json({ status: "fail", data: e.message });
@@ -474,6 +263,14 @@ exports.getAnalysisHistoryController = async (req, res) => {
 exports.getAnalysisVersionController = async (req, res) => {
   try {
     const { analysisId } = req.params;
+    const userId = req?.user?.userId;
+    const cacheKey = `analysis:version:${userId}:${analysisId}`;
+
+    // Cache check
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      return res.status(200).json(JSON.parse(cached));
+    }
 
     const analysis = await analysisModel.findById(analysisId);
 
@@ -484,10 +281,12 @@ exports.getAnalysisVersionController = async (req, res) => {
       });
     }
 
-    return res.json({
-      status: "success",
-      data: analysis,
-    });
+    const result = { status: "success", data: analysis };
+
+    // Cache save — 30 minutes (individual version less likely to change, so longer cache)
+    await redis.setex(cacheKey, 1800, JSON.stringify(result));
+
+    return res.status(200).json(result);
   } catch (e) {
     console.error(e);
     return res.status(400).json({ status: "fail", data: e.message });
@@ -500,6 +299,8 @@ exports.getDetailedComparisonController = async (req, res) => {
   try {
     const { resumeId, compareWith } = req.params;
     const userId = req?.user?.userId;
+    const cacheKey = `analysis:comparison:${userId}:${resumeId}:${compareWith}`;
+
     if (!isPro) {
       return res.status(400).json({
         status: "fail",
@@ -513,6 +314,13 @@ exports.getDetailedComparisonController = async (req, res) => {
       });
     }
 
+    // Cache check
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      console.log("Detailed comparison cache hit");
+      return res.status(200).json(JSON.parse(cached));
+    }
+
     const resume = await resumeModel.findOne({
       _id: resumeId,
       clerkUserId: userId,
@@ -523,7 +331,7 @@ exports.getDetailedComparisonController = async (req, res) => {
     }
 
     const currentAnalysis = await analysisModel.findById(
-      resume.latestAnalysisId
+      resume.latestAnalysisId,
     );
 
     let previousAnalysis;
@@ -545,10 +353,10 @@ exports.getDetailedComparisonController = async (req, res) => {
 
     const detailedComparison = generateDetailedComparison(
       previousAnalysis,
-      currentAnalysis
+      currentAnalysis,
     );
 
-    return res.json({
+    const result = {
       status: "success",
       comparison: detailedComparison,
       current: {
@@ -563,7 +371,12 @@ exports.getDetailedComparisonController = async (req, res) => {
         scores: previousAnalysis.scores,
         breakdown: previousAnalysis.breakdown,
       },
-    });
+    };
+
+    // Cache save — 15 minutes
+    await redis.setex(cacheKey, 900, JSON.stringify(result));
+
+    return res.status(200).json(result);
   } catch (e) {
     console.error(e);
     return res.status(400).json({ status: "fail", data: e.message });
@@ -572,6 +385,10 @@ exports.getDetailedComparisonController = async (req, res) => {
 
 // get all resumes with search and pagination
 exports.getAllResumesController = async (req, res) => {
+  const userId = req?.user?.userId;
+  const searchKeyword = req.params.searchKeyword;
+  const cacheKey = `resumes:${userId}:${searchKeyword}`;
+
   let searchRgx = { $regex: req.params.searchKeyword, $options: "i" };
   let searchArray = [
     { originalFilename: searchRgx },
@@ -579,7 +396,18 @@ exports.getAllResumesController = async (req, res) => {
     { "resumeSections.personalInfo.emails": searchRgx },
   ];
   try {
+    // Step 1: Cache check
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      return res.status(200).json(JSON.parse(cached));
+    }
+
+    // Step 2: Cache miss → DB query
     const allResumesData = await listService(req, resumeModel, searchArray);
+
+    // Step 3: Cache save — 5 minutes
+    await redis.setex(cacheKey, 300, JSON.stringify(allResumesData));
+
     return res.status(200).json(allResumesData);
   } catch (e) {
     console.error(e);
@@ -589,6 +417,10 @@ exports.getAllResumesController = async (req, res) => {
 
 // get resume details by id
 exports.getDetailsAResumesController = async (req, res) => {
+  const userId = req?.user?.userId;
+  const resumeId = req.params.id;
+  const cacheKey = `resume:${userId}:${resumeId}`;
+
   let joinStage1 = {
     $lookup: {
       from: "analyses",
@@ -598,11 +430,21 @@ exports.getDetailsAResumesController = async (req, res) => {
     },
   };
   try {
+    //Cache check
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      return res.status(200).json(JSON.parse(cached));
+    }
+
+    // Cache miss → DB query with join
     const resumesData = await getDetailsByIdOneJoinService(
       req,
       resumeModel,
-      joinStage1
+      joinStage1,
     );
+
+    // Cache save - 10 minutes
+    await redis.setex(cacheKey, 600, JSON.stringify(resumesData));
 
     return res.status(200).json(resumesData);
   } catch (e) {
@@ -614,10 +456,11 @@ exports.getDetailsAResumesController = async (req, res) => {
 // delete resume by id along with all its analysis versions
 exports.deleteAResumesController = async (req, res) => {
   let id = req.params.id;
+  let userId = req?.user?.userId;
   try {
     const resumeData = await resumeModel.find({
       _id: id,
-      clerkUserId: "user_31H14u1TOqssIHCya22SMsgU2Sf",
+      clerkUserId: userId,
     });
 
     const fileUrl = resumeData[0]?.fileUrl;
@@ -640,6 +483,10 @@ exports.deleteAResumesController = async (req, res) => {
     if (objectKey) {
       await deleteFileFromS3(s3, process.env.HETZNER_S3_BUCKET, objectKey);
     }
+
+    // Cache invalidation
+    const keys = await redis.keys(`resume*:${userId}:*`);
+    if (keys.length > 0) await redis.del(...keys);
 
     return res.status(200).json({
       status: "success",

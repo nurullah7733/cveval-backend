@@ -47,8 +47,11 @@ exports.createUserController = async (req, res) => {
           createdAt: new Date(),
         },
       },
-      { new: true, upsert: true }
+      { new: true, upsert: true },
     );
+
+    // User update to cache clear
+    await redis.del(`user:me:${user.id}`);
 
     return res.status(200).json({ status: "success", data: doc });
   } catch (error) {
@@ -65,14 +68,29 @@ exports.meUserController = async (req, res) => {
   const { userId } = getAuth(req);
   if (!userId) return res.status(401).json({ status: "unauthorized" });
 
+  const cacheKey = `user:me:${userId}`;
+
+  // Cache check
+  const cached = await redis.get(cacheKey);
+  if (cached) return res.status(200).json(JSON.parse(cached));
+
   // Fresh profile from Clerk
   const user = await clerkClient.users.getUser(userId);
   if (!user)
     return res.status(404).json({ status: "fail", data: "User not found" });
   try {
-    const userData = await userModel.find({
-      clerkUserId: user.id,
-    });
+    const userData = await userModel
+      .find({
+        clerkUserId: user.id,
+      })
+      .lean();
+
+    // Cache save — 10 minutes
+    await redis.setex(
+      cacheKey,
+      300,
+      JSON.stringify({ status: "success", data: userData }),
+    );
 
     return res.status(200).json({ status: "success", data: userData });
   } catch (e) {

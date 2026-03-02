@@ -140,7 +140,7 @@ exports.exportResumePdfController = async (req, res) => {
     kv("Desired Salary", data.desiredSalary);
     kv(
       "Persona Confidence",
-      (data.personaInferenceConfidence * 100)?.toFixed(0) + "%"
+      (data.personaInferenceConfidence * 100)?.toFixed(0) + "%",
     );
 
     // === SCORES ===
@@ -186,7 +186,7 @@ exports.exportResumePdfController = async (req, res) => {
       if (s.recommendedAsk)
         kv(
           "Recommended Ask",
-          `${s.recommendedAsk.min} - ${s.recommendedAsk.max}`
+          `${s.recommendedAsk.min} - ${s.recommendedAsk.max}`,
         );
     } else if (!isPro) {
       write("🔒 Salary insights available in Pro plan", { color: "#EF4444" });
@@ -196,7 +196,7 @@ exports.exportResumePdfController = async (req, res) => {
     // === SUGGESTIONS ===
     title("Suggestions");
     data.suggestions?.forEach((sug, i) =>
-      write(`${i + 1}. [${sug.priority}] ${sug.text} → ${sug.targetSection}`)
+      write(`${i + 1}. [${sug.priority}] ${sug.text} → ${sug.targetSection}`),
     );
 
     // === OPTIMIZATION ===
@@ -274,7 +274,7 @@ exports.exportResumePdfController = async (req, res) => {
     if (imp.skills) {
       kv("Skill Gaps", (imp.skills.keywordGaps || []).join(", "));
       Object.entries(imp.skills.afterGrouped || {}).forEach(([g, arr]) =>
-        kv(g, arr.join(", "))
+        kv(g, arr.join(", ")),
       );
     }
 
@@ -297,7 +297,7 @@ exports.exportResumePdfController = async (req, res) => {
           if (pi.atsCoverage.missing?.length) {
             write("Missing Terms:");
             pi.atsCoverage.missing.forEach((m) =>
-              write(`- ${m.term} (${(m.weight * 100).toFixed(0)}%)`)
+              write(`- ${m.term} (${(m.weight * 100).toFixed(0)}%)`),
             );
           }
         }
@@ -306,26 +306,26 @@ exports.exportResumePdfController = async (req, res) => {
         if (pi.salaryPercentiles)
           kv(
             "Salary Range",
-            `${pi.salaryPercentiles.p25}-${pi.salaryPercentiles.p75} ${pi.salaryPercentiles.currency}`
+            `${pi.salaryPercentiles.p25}-${pi.salaryPercentiles.p75} ${pi.salaryPercentiles.currency}`,
           );
 
         if (pi.trendDrilldown) {
           kv(
             "Rising Skills",
-            (pi.trendDrilldown.risingSkills || []).join(", ")
+            (pi.trendDrilldown.risingSkills || []).join(", "),
           );
           kv("Sparkline (12mo)", pi.trendDrilldown.sparkline?.join(" → "));
         }
         kv("Courses", (pi.certsAndCourses || []).join(", "));
         (pi.skillGaps || []).forEach((g) =>
-          kv(`Skill Gap: ${g.skill}`, `${g.severity}%`)
+          kv(`Skill Gap: ${g.skill}`, `${g.severity}%`),
         );
         (pi.impact || []).forEach((i) =>
-          kv(`${i.section}`, `${i.score}% → ${i.evidence}`)
+          kv(`${i.section}`, `${i.score}% → ${i.evidence}`),
         );
         (pi.recruiterPitch || []).forEach((p) => write("• " + p));
         (pi.shortlist || []).forEach((r) =>
-          kv(r.title, (r.requirements || []).join(", "))
+          kv(r.title, (r.requirements || []).join(", ")),
         );
         (pi.redFlags || []).forEach((r) => write("⚠️ " + r));
       } else {
@@ -362,7 +362,7 @@ exports.exportResumePdfController = async (req, res) => {
           "Unlock interview analysis, salary insights, ATS coverage, and more!",
           MARGIN + 10,
           y + 30,
-          { width: 490 }
+          { width: 490 },
         );
       doc
         .fillColor("#2563EB")
@@ -382,7 +382,7 @@ exports.exportResumePdfController = async (req, res) => {
         {
           align: "center",
           width: 500,
-        }
+        },
       );
 
     doc.end();

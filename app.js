@@ -1,11 +1,15 @@
 const express = require("express");
 require("dotenv").config();
+require("dotenv").config({ path: ".env.development" }); // for development env
+require("./src/utils/redis"); // Redis connection
+require("./src/workers/resumeAnalysisWorker");
+require("./src/workers/resumeReAnalysisWorker");
+
 const app = new express();
 const router = require("./src/routes/api");
 const bodyParser = require("body-parser");
 const cookieParser = require("cookie-parser");
 const { clerkMiddleware } = require("@clerk/express");
-
 // Security Middleware bib Import
 const rateLimit = require("express-rate-limit");
 const sanitize = require("mongo-sanitize");
@@ -23,7 +27,7 @@ app.set("trust proxy", 1);
 app.post(
   "/stripe-webhook",
   bodyParser.raw({ type: "application/json" }),
-  stripeWebhookController
+  stripeWebhookController,
 );
 
 // Security Middleware Implement
@@ -33,7 +37,7 @@ app.use(
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
-  })
+  }),
 );
 
 app.use(helmet());

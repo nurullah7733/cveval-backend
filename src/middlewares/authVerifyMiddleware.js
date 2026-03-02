@@ -4,6 +4,20 @@ const { getAuth, clerkClient } = require("@clerk/express");
 const verifyAuthMiddleware = () => {
   return async (req, res, next) => {
     try {
+      // Bypass auth for testing if BYPASS_AUTH env variable is set to "true"
+      if (process.env.BYPASS_AUTH === "true") {
+        req.user = {
+          userId: "test_user_123",
+          email: "test@test.com",
+          name: "Test User",
+          _id: null,
+          subscription: null,
+          isPro: true,
+          userTier: "pro",
+        };
+        return next();
+      }
+
       const { userId } = getAuth(req);
       if (!userId) {
         return res.status(401).json({ status: "unauthorized" });
@@ -27,7 +41,7 @@ const verifyAuthMiddleware = () => {
       const now = new Date();
       const isPro =
         ["active", "trialing", "complete"].includes(
-          dbUser?.subscription?.status
+          dbUser?.subscription?.status,
         ) && new Date(dbUser?.subscription?.currentPeriodEnd) > now;
 
       req.user = {
