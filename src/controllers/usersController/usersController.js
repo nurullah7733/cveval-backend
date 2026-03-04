@@ -73,7 +73,7 @@ exports.meUserController = async (req, res) => {
 
   // Cache check
   const cached = await safeGet(cacheKey);
-  if (cached) return res.status(200).json(JSON.parse(cached));
+  if (cached) return res.status(200).json(cached);
 
   // Fresh profile from Clerk
   const user = await clerkClient.users.getUser(userId);

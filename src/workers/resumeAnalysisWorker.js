@@ -12,6 +12,11 @@ const resumeModel = require("../models/resumeModel");
 const cleanPdfRawText = require("../utils/cleanPdfRawText");
 const { uploadFileToS3, s3 } = require("../utils/s3");
 const { buildObjectKey } = require("../utils/buildObjectKeyForPdfName");
+const UserModel = require("../models/userModel");
+const {
+  sendAnalysisCompleteEmail,
+  sendAnalysisFailedEmail,
+} = require("../utils/emailService");
 
 const worker = new Worker(
   "resume-analysis",
@@ -46,18 +51,30 @@ const worker = new Worker(
         message: "Extracting text from CV...",
       });
 
-      const uploadResult = await uploadFileToS3(
-        s3,
-        tmpPath,
-        process.env.HETZNER_S3_BUCKET,
-        buildObjectKey({
+      // S3 upload: retry URL reuse
+      let uploadResult;
+      const cachedUrl = job.data._cachedFileUrl; // job.data save URL
+
+      if (cachedUrl) {
+        // attempt upload, reuse
+        uploadResult = { Location: cachedUrl };
+      } else {
+        uploadResult = await uploadFileToS3(
+          s3,
+          tmpPath,
+          process.env.HETZNER_S3_BUCKET,
+          buildObjectKey({ userId, fileOriginalName: fileInfo.originalname }),
+          fileInfo.mimetype,
           userId,
-          fileOriginalName: fileInfo.originalname,
-        }),
-        fileInfo.mimetype,
-        userId,
-        fileInfo.originalname,
-      );
+          fileInfo.originalname,
+        );
+
+        // URL job.data save  retry
+        await job.updateData({
+          ...job.data,
+          _cachedFileUrl: uploadResult?.Location,
+        });
+      }
 
       await job.updateProgress({
         percent: 40,
@@ -91,6 +108,7 @@ const worker = new Worker(
       });
 
       const cleanJson = safeJson(text);
+
       const parsed = analysisZ.parse(cleanJson);
       parsed.filename = fileInfo.filename;
       parsed.version = 1;
@@ -167,6 +185,17 @@ const worker = new Worker(
 
       await safeDel(`resumes:${userId}:*`);
 
+      // Send Analysis Complete Email
+      const user = await UserModel.findOne({ clerkUserId: userId })
+        .select("email firstName")
+        .lean();
+
+      await sendAnalysisCompleteEmail(
+        user?.email,
+        user?.firstName || "Hi there",
+        parsed,
+      );
+
       return {
         id: savedResume._id,
         analysisId: savedAnalysis._id,
@@ -189,7 +218,7 @@ const worker = new Worker(
         if (tmpPath) await fs.promises.unlink(tmpPath);
         tmpPath = null;
       } catch (err) {
-        console.error("Error cleaning up temp file:", err);
+        // console.error("Error cleaning up temp file:", err);
       }
     }
   },
@@ -203,8 +232,24 @@ worker.on("completed", (job) => {
   console.log(`✅ Job ${job.id} completed`);
 });
 
-worker.on("failed", (job, err) => {
+worker.on("failed", async (job, err) => {
   console.error(`❌ Job ${job.id} failed:`, err.message);
+  //Failed email
+  try {
+    const { userId, fileInfo } = job.data;
+    const user = await userModel
+      .findOne({ clerkUserId: userId })
+      .select("email firstName")
+      .lean();
+
+    await sendAnalysisFailedEmail(
+      user?.email,
+      user?.firstName,
+      fileInfo?.originalname,
+    );
+  } catch {
+    // silent fail
+  }
 });
 
 worker.on("stalled", (jobId) => {

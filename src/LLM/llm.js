@@ -5,7 +5,7 @@ const fs = require("fs");
 
 const resumeAnalysisSchemaString = fs.readFileSync(
   path.join(__dirname, "./promptOutputSchema.json"),
-  "utf8"
+  "utf8",
 );
 const resumeAnalysisSchema = JSON.parse(resumeAnalysisSchemaString);
 // ---------- helpers ----------
@@ -45,6 +45,7 @@ function getClient(using) {
   return {
     provider,
     model: conf.model,
+    modelMaxTokens: conf.maxTokens || 4000,
     client: new OpenAI({ apiKey: conf.apiKey, baseURL: conf.baseURL }),
   };
 }
@@ -54,13 +55,16 @@ async function chatGenerate({
   messages,
   use,
   temperature = 0.2,
-  maxTokens = 7000,
-  retries = 4,
+  maxTokens = null,
+  retries = 2,
   baseDelayMs = 1000,
   onRetry = null,
   useStructuredOutput = false,
 }) {
-  const { client, model, provider } = getClient(use);
+  const { client, model, provider, modelMaxTokens } = getClient(use);
+  const safeMaxTokens = maxTokens
+    ? Math.min(maxTokens, modelMaxTokens)
+    : modelMaxTokens;
 
   let attempt = 0;
 
@@ -80,7 +84,7 @@ async function chatGenerate({
           model: "gpt-4o-2024-08-06", // Force this model for structured outputs
           messages,
           temperature,
-          max_tokens: maxTokens,
+          max_tokens: safeMaxTokens,
           response_format: {
             type: "json_schema",
             json_schema: {
@@ -96,7 +100,7 @@ async function chatGenerate({
           model,
           messages,
           temperature,
-          max_tokens: maxTokens,
+          max_tokens: safeMaxTokens,
           response_format: { type: "json_object" },
         });
       }

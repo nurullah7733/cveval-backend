@@ -10,16 +10,12 @@ const checkUserTierAndFilterData = () => {
       // Only filter analysis data for free users
       if (!isPro) {
         if (data?.analysisResult) {
-          console.log("Original Data 1:");
           data.analysisResult = filterAnalysisDataForFree(data.analysisResult);
         } else if (data?.data?.[0]?.analysesData?.[0]) {
-          console.log("Original Data 2: Array structure");
-
           data.data[0].analysesData[0] = filterAnalysisDataForFree(
-            data.data[0].analysesData[0]
+            data.data[0].analysesData[0],
           );
         } else if (data?.data) {
-          console.log("Original Data 3:");
           data.data = filterAnalysisDataForFree(data.data);
         }
 

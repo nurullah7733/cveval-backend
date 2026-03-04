@@ -207,7 +207,7 @@ exports.getAnalysisHistoryController = async (req, res) => {
     // Cache check
     const cached = await safeGet(cacheKey);
     if (cached) {
-      return res.status(200).json(JSON.parse(cached));
+      return res.status(200).json(cached);
     }
 
     const resume = await resumeModel.aggregate([
@@ -269,7 +269,7 @@ exports.getAnalysisVersionController = async (req, res) => {
     // Cache check
     const cached = await safeGet(cacheKey);
     if (cached) {
-      return res.status(200).json(JSON.parse(cached));
+      return res.status(200).json(cached);
     }
 
     const analysis = await analysisModel.findById(analysisId).lean();
@@ -318,7 +318,7 @@ exports.getDetailedComparisonController = async (req, res) => {
     const cached = await safeGet(cacheKey);
     if (cached) {
       console.log("Detailed comparison cache hit");
-      return res.status(200).json(JSON.parse(cached));
+      return res.status(200).json(cached);
     }
 
     const resume = await resumeModel
@@ -403,7 +403,7 @@ exports.getAllResumesController = async (req, res) => {
     // Step 1: Cache check
     const cached = await safeGet(cacheKey);
     if (cached) {
-      return res.status(200).json(JSON.parse(cached));
+      return res.status(200).json(cached);
     }
 
     // Step 2: Cache miss → DB query
@@ -437,7 +437,7 @@ exports.getDetailsAResumesController = async (req, res) => {
     //Cache check
     const cached = await safeGet(cacheKey);
     if (cached) {
-      return res.status(200).json(JSON.parse(cached));
+      return res.status(200).json(cached);
     }
 
     // Cache miss → DB query with join

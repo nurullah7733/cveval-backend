@@ -4,11 +4,11 @@ const { z } = require("zod");
 const stringOrNull = z.string().nullable().optional();
 const intOrNull = z.preprocess(
   (v) => (v === null ? null : Number(v)),
-  z.number().int().nullable().optional()
+  z.number().int().nullable().optional(),
 );
 const numOrNull = z.preprocess(
   (v) => (v === null ? null : Number(v)),
-  z.number().nullable().optional()
+  z.number().nullable().optional(),
 );
 
 // ---- leaf schemas ----
@@ -81,6 +81,8 @@ const SuggestionZ = z
       "general",
       "certifications",
       "awards",
+      "additional",
+      "volunteer",
     ]),
     priority: z.number().int().min(1).max(3),
   })
@@ -268,7 +270,7 @@ const ResumeSectionsZ = z
     summary: SummaryZ.nullable(),
     experience: z.preprocess(
       (v) => (v === null ? [] : v),
-      z.array(ExperienceItemZ).default([])
+      z.array(ExperienceItemZ).default([]),
     ),
     education: z.array(EducationItemZ).nullable().default([]),
     skills: SkillsZ.nullable(),
@@ -354,7 +356,7 @@ const ImprovementsZ = z
         "education",
         "certifications",
         "awards",
-      ])
+      ]),
     ),
     summary: z
       .object({
@@ -394,7 +396,7 @@ const PremiumInsightsZ = z
       missing: z.array(
         z
           .object({ term: z.string(), weight: z.number().min(0).max(1) })
-          .passthrough()
+          .passthrough(),
       ),
       top3Actions: z.array(z.string()).min(1).max(3).default([]),
     }),
@@ -402,14 +404,14 @@ const PremiumInsightsZ = z
       z.object({
         skill: z.string().optional(),
         severity: z.number().min(0).max(100).default(0),
-      })
+      }),
     ),
     impact: z.array(
       z.object({
         section: z.string().optional(),
         score: z.number().min(0).max(100).default(0),
         evidence: z.string().optional(),
-      })
+      }),
     ),
     compPercentile: z.number().min(0).max(100).optional(),
     salaryPercentiles: z
@@ -431,7 +433,7 @@ const PremiumInsightsZ = z
         z.object({
           title: z.string().optional(),
           requirements: z.array(z.string()).default([]),
-        })
+        }),
       )
       .default([]),
     redFlags: z.array(z.string()).default([]).optional(),

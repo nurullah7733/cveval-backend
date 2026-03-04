@@ -8,7 +8,7 @@ const verifyAuthMiddleware = () => {
       if (process.env.BYPASS_AUTH === "true") {
         req.user = {
           userId: "test_user_123",
-          email: "test@test.com",
+          email: "nurullah7733@gmail.com",
           name: "Test User",
           _id: null,
           subscription: null,

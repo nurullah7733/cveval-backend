@@ -11,6 +11,11 @@ const { analysisZ } = require("../zod/analysisSchema");
 const analysisModel = require("../models/analysisModel");
 const resumeModel = require("../models/resumeModel");
 const { generateComparison } = require("../utils/resumeAnalysisComparison");
+const UserModel = require("../models/userModel");
+const {
+  sendReAnalysisCompleteEmail,
+  sendAnalysisFailedEmail,
+} = require("../utils/emailService");
 
 const reAnalysisWorker = new Worker(
   "resume-reanalysis",
@@ -186,6 +191,17 @@ const reAnalysisWorker = new Worker(
       // Cache invalidate
       await safeDel(`analysis*:${userId}:*`);
 
+      // Send Analysis Complete Email
+      const user = await UserModel.findOne({ clerkUserId: userId })
+        .select("email firstName")
+        .lean();
+
+      await sendReAnalysisCompleteEmail(
+        user?.email,
+        user?.firstName || "Hi there",
+        parsed,
+      );
+
       return {
         resumeId: previousAnalysis.resumeData._id,
         analysisId: saveAnalysisToDBResult._id,
@@ -217,8 +233,24 @@ reAnalysisWorker.on("completed", (job) => {
   console.log(`✅ ReAnalysis Job ${job.id} completed`);
 });
 
-reAnalysisWorker.on("failed", (job, err) => {
-  console.error(`❌ ReAnalysis Job ${job.id} failed:`, err.message);
+reAnalysisWorker.on("failed", async (job, err) => {
+  console.error(`❌ Reanalysis Job ${job.id} failed:`, err.message);
+  //Failed email
+  try {
+    const { userId, fileInfo } = job.data;
+    const user = await userModel
+      .findOne({ clerkUserId: userId })
+      .select("email firstName")
+      .lean();
+
+    await sendAnalysisFailedEmail(
+      user?.email,
+      user?.firstName,
+      fileInfo?.originalname,
+    );
+  } catch {
+    // silent fail
+  }
 });
 
 reAnalysisWorker.on("stalled", (jobId) => {

@@ -14,7 +14,7 @@ const NumOrNull = { type: Number, default: null };
 // --- leaf schemas ---
 const ScoresSchema = new Schema(
   {
-    overall: { type: Number, min: 0, max: 100, required: true },
+    overall: { type: Number, min: 0, max: 100, required: true, default: 0 },
   },
   { _id: false },
 );

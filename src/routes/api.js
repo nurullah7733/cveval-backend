@@ -29,6 +29,7 @@ const {
   checkUserTierAndFilterData,
 } = require("../middlewares/checkUserTierAndFilterDataMiddleware");
 const { uploadFiles } = require("../middlewares/fileUploadMiddleware");
+const { sendAnalysisCompleteEmail } = require("../utils/emailService");
 
 const router = require("express").Router();
 
