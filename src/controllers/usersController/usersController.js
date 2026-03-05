@@ -2,6 +2,7 @@
 const { clerkClient, getAuth } = require("@clerk/express");
 const userModel = require("../../models/userModel");
 const { safeGet, safeSet, safeDel } = require("../../utils/redis");
+const AuditLogger = require("../../utils/auditLogger");
 
 exports.createUserController = async (req, res) => {
   try {
@@ -53,6 +54,17 @@ exports.createUserController = async (req, res) => {
 
     // User update to cache clear
     await safeDel(`user:me:${user.id}`);
+
+    // Audit log - User created
+    await AuditLogger.log({
+      userId: user.id,
+      action: "user.profile.synced",
+      resource: "User",
+      resourceId: user.id,
+      result: "success",
+      metadata: { provider, email },
+      req,
+    });
 
     return res.status(200).json({ status: "success", data: doc });
   } catch (error) {

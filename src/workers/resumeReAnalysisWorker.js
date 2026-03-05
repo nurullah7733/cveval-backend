@@ -16,6 +16,7 @@ const {
   sendReAnalysisCompleteEmail,
   sendAnalysisFailedEmail,
 } = require("../utils/emailService");
+const AuditLogger = require("../utils/auditLogger");
 
 const reAnalysisWorker = new Worker(
   "resume-reanalysis",
@@ -191,6 +192,18 @@ const reAnalysisWorker = new Worker(
       // Cache invalidate
       await safeDel(`analysis*:${userId}:*`);
 
+      // Audit log - Re-analysis completed
+      await AuditLogger.resumeReAnalysisCompleted(
+        userId,
+        saveAnalysisToDBResult._id,
+        {
+          version: newVersion,
+          previousVersion: previousAnalysis.version,
+          provider: reAnalysisProvider,
+          processingTime: Date.now() - job.processedOn,
+        },
+      );
+
       // Send Analysis Complete Email
       const user = await UserModel.findOne({ clerkUserId: userId })
         .select("email firstName")
@@ -238,8 +251,18 @@ reAnalysisWorker.on("failed", async (job, err) => {
   //Failed email
   try {
     const { userId, fileInfo } = job.data;
-    const user = await userModel
-      .findOne({ clerkUserId: userId })
+
+    // Audit log add  failure
+    await AuditLogger.log({
+      userId,
+      action: "resume.reanalysis.failed",
+      resource: "Analysis",
+      resourceId: analysisId,
+      result: "failure",
+      metadata: { error: err.message },
+    });
+
+    const user = await UserModel.findOne({ clerkUserId: userId })
       .select("email firstName")
       .lean();
 

@@ -17,6 +17,7 @@ const {
   sendAnalysisCompleteEmail,
   sendAnalysisFailedEmail,
 } = require("../utils/emailService");
+const AuditLogger = require("../utils/auditLogger");
 
 const worker = new Worker(
   "resume-analysis",
@@ -185,6 +186,18 @@ const worker = new Worker(
 
       await safeDel(`resumes:${userId}:*`);
 
+      // Audit log - Analysis completed
+      await AuditLogger.resumeAnalysisCompleted(
+        userId,
+        savedResume._id,
+        savedAnalysis._id,
+        {
+          score: parsed?.scores?.overall,
+          provider,
+          processingTime: Date.now() - job.processedOn,
+        },
+      );
+
       // Send Analysis Complete Email
       const user = await UserModel.findOne({ clerkUserId: userId })
         .select("email firstName")
@@ -237,8 +250,10 @@ worker.on("failed", async (job, err) => {
   //Failed email
   try {
     const { userId, fileInfo } = job.data;
-    const user = await userModel
-      .findOne({ clerkUserId: userId })
+    // Audit log - Analysis failed
+    await AuditLogger.resumeAnalysisFailed(userId, null, err.message);
+    // Send Analysis Failed Email
+    const user = await UserModel.findOne({ clerkUserId: userId })
       .select("email firstName")
       .lean();
 

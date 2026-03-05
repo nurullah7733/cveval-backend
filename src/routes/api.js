@@ -1,4 +1,7 @@
 const {
+  auditLogsController,
+} = require("../controllers/auditLogsControllers/auditLogsController");
+const {
   exportResumePdfController,
 } = require("../controllers/exportPdfControllers/exportPdfControllers");
 const {
@@ -107,10 +110,9 @@ router.get(
 );
 
 // resume details by id route
-router.get(
+router.delete(
   "/delete-resume-by-id/:id",
-  // verifyAuthMiddleware(),
-  // checkUserTierAndFilterData(),
+  verifyAuthMiddleware(),
   deleteAResumesController,
 );
 
@@ -137,5 +139,9 @@ router.post(
 );
 
 // Stripe webhook move to app.js
+//
+
+// Audit logs route
+router.get("/my-activity", verifyAuthMiddleware(), auditLogsController);
 
 module.exports = router;

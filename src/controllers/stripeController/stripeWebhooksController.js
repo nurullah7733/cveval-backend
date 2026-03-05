@@ -15,7 +15,7 @@ exports.stripeWebhookController = async (req, res) => {
     const event = stripe.webhooks.constructEvent(
       req.body,
       sig,
-      process.env.STRIPE_WEBHOOK_SECRET
+      process.env.STRIPE_WEBHOOK_SECRET,
     );
 
     // Handle the event
@@ -32,7 +32,7 @@ exports.stripeWebhookController = async (req, res) => {
           subscriptionId,
           {
             expand: ["latest_invoice", "items.data.price"],
-          }
+          },
         );
 
         const lineItem = subscription.latest_invoice?.lines?.data?.[0];
@@ -50,8 +50,22 @@ exports.stripeWebhookController = async (req, res) => {
               currentPeriodEnd: new Date(periodEnd * 1000),
               plan: subscription.items.data[0].price.id,
             },
-          }
+          },
         );
+        // Audit log - Subscription activated
+        await AuditLogger.log({
+          userId,
+          action: "stripe.subscription.activated",
+          resource: "User",
+          resourceId: userId,
+          result: "success",
+          metadata: {
+            subscriptionId,
+            plan: subscription.items.data[0].price.id,
+            status: subscription.status,
+          },
+        });
+
         break;
 
       default:

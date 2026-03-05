@@ -3,6 +3,7 @@ const PDFDocument = require("pdfkit");
 const {
   filterAnalysisDataForFree,
 } = require("../../middlewares/checkUserTierAndFilterDataMiddleware");
+const AuditLogger = require("../../utils/auditLogger.js");
 
 exports.exportResumePdfController = async (req, res) => {
   try {
@@ -401,6 +402,15 @@ exports.exportResumePdfController = async (req, res) => {
           "Access-Control-Allow-Methods": "GET, OPTIONS",
         })
         .end(buffer);
+    });
+
+    await AuditLogger.log({
+      userId,
+      action: "resume.exported.pdf",
+      resource: "Analysis",
+      resourceId: analysisId,
+      result: "success",
+      req,
     });
   } catch (err) {
     console.error("❌ PDF Error:", err);

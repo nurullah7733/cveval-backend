@@ -18,6 +18,7 @@ const {
   generateDetailedComparison,
 } = require("../../utils/resumeAnalysisComparison");
 const reAnalysisQueue = require("../../infrastructure/queue/reAnalysisQueue");
+const AuditLogger = require("../../utils/auditLogger");
 
 // Analysis Controller
 exports.resumeAnalysisController = async (req, res) => {
@@ -75,6 +76,9 @@ exports.resumeAnalysisController = async (req, res) => {
       desiredSalary,
       llmName,
     });
+
+    // Audit log - Analysis started
+    await AuditLogger.resumeAnalysisStarted(userId, null, req);
 
     // Instant response
     return res.status(200).json({
@@ -176,6 +180,15 @@ exports.resumeReAnalysisController = async (req, res) => {
       llmName,
     });
 
+    await AuditLogger.log({
+      userId,
+      action: "resume.reanalysis.started",
+      resource: "Analysis",
+      resourceId: analysisId,
+      result: "pending",
+      req,
+    });
+
     return res.status(202).json({
       status: "processing",
       message: "Re-analysis queued successfully",
@@ -269,6 +282,15 @@ exports.getAnalysisVersionController = async (req, res) => {
     // Cache check
     const cached = await safeGet(cacheKey);
     if (cached) {
+      // Audit log - Analysis version viewed
+      await AuditLogger.log({
+        userId,
+        action: "analysis.version.viewed",
+        resource: "Analysis",
+        resourceId: analysisId,
+        result: "success",
+        req,
+      });
       return res.status(200).json(cached);
     }
 
@@ -286,6 +308,15 @@ exports.getAnalysisVersionController = async (req, res) => {
     // Cache save — 30 minutes (individual version less likely to change, so longer cache)
     await safeSet(cacheKey, result, 1800);
 
+    // Audit log - Analysis version viewed
+    await AuditLogger.log({
+      userId,
+      action: "analysis.version.viewed",
+      resource: "Analysis",
+      resourceId: analysisId,
+      result: "success",
+      req,
+    });
     return res.status(200).json(result);
   } catch (e) {
     console.error(e);
@@ -317,7 +348,16 @@ exports.getDetailedComparisonController = async (req, res) => {
     // Cache check
     const cached = await safeGet(cacheKey);
     if (cached) {
-      console.log("Detailed comparison cache hit");
+      // Audit log - Analysis comparison viewed
+      await AuditLogger.log({
+        userId,
+        action: "analysis.comparison.viewed",
+        resource: "Analysis",
+        resourceId: resumeId,
+        result: "success",
+        metadata: { compareWith },
+        req,
+      });
       return res.status(200).json(cached);
     }
 
@@ -380,6 +420,17 @@ exports.getDetailedComparisonController = async (req, res) => {
     // Cache save — 15 minutes
     await safeSet(cacheKey, result, 900);
 
+    // Audit log - Analysis comparison viewed
+    await AuditLogger.log({
+      userId,
+      action: "analysis.comparison.viewed",
+      resource: "Analysis",
+      resourceId: resumeId,
+      result: "success",
+      metadata: { compareWith },
+      req,
+    });
+
     return res.status(200).json(result);
   } catch (e) {
     console.error(e);
@@ -437,6 +488,15 @@ exports.getDetailsAResumesController = async (req, res) => {
     //Cache check
     const cached = await safeGet(cacheKey);
     if (cached) {
+      // Audit log - Resume viewed
+      await AuditLogger.log({
+        userId,
+        action: "resume.viewed",
+        resource: "Resume",
+        resourceId: resumeId,
+        result: "success",
+        req,
+      });
       return res.status(200).json(cached);
     }
 
@@ -449,6 +509,16 @@ exports.getDetailsAResumesController = async (req, res) => {
 
     // Cache save - 10 minutes
     await safeSet(cacheKey, resumesData, 600);
+
+    // Audit log - Resume viewed
+    await AuditLogger.log({
+      userId,
+      action: "resume.viewed",
+      resource: "Resume",
+      resourceId: resumeId,
+      result: "success",
+      req,
+    });
 
     return res.status(200).json(resumesData);
   } catch (e) {
@@ -492,6 +562,12 @@ exports.deleteAResumesController = async (req, res) => {
 
     // Cache invalidation
     await safeDel(`resume*:${userId}:*`);
+
+    // Delete in audit logs
+    await AuditLogger.resumeDeleted(userId, id, {
+      filename: resumeData[0]?.originalFilename,
+      deletedAnalyses: resumeData[0]?.analysisHistory?.length,
+    });
 
     return res.status(200).json({
       status: "success",

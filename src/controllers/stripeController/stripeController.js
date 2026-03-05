@@ -1,5 +1,6 @@
 const Stripe = require("stripe");
 const userModel = require("../../models/userModel");
+const AuditLogger = require("../../utils/auditLogger");
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -55,6 +56,16 @@ exports.createCheckoutSessionController = async (req, res) => {
       cancel_url: `${process.env.FRONTEND_URL}/payment/cancel?plan=${interval}`,
     });
 
+    await AuditLogger.log({
+      userId,
+      action: "stripe.checkout.created",
+      resource: "User",
+      resourceId: userId,
+      result: "success",
+      metadata: { priceId },
+      req,
+    });
+
     return res.status(200).json({ url: session.url });
   } catch (err) {
     console.error(err);
@@ -79,6 +90,17 @@ exports.createBillingPortalSessionController = async (req, res) => {
       customer: stripeCustomerId,
       return_url: process.env.FRONTEND_URL,
     });
+
+    // Audit log - Billing portal accessed
+    await AuditLogger.log({
+      userId,
+      action: "stripe.billing.portal.accessed",
+      resource: "User",
+      resourceId: userId,
+      result: "success",
+      req,
+    });
+
     return res.status(200).json({ url: session.url });
   } catch (err) {
     console.error(err);
