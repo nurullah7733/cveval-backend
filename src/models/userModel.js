@@ -42,6 +42,23 @@ var userSchema = new mongoose.Schema(
       currentPeriodEnd: Date,
       plan: String,
     },
+
+    // GDPR compliance fields
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+
+    anonymizedAt: {
+      type: Date,
+      default: null,
+    },
+
+    gdprConsent: {
+      givenAt: { type: Date, default: null },
+      ipAddress: { type: String, default: null },
+      version: { type: String, default: null },
+    },
   },
 
   { versionKey: false, timestamps: true },

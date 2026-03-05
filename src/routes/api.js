@@ -5,6 +5,11 @@ const {
   exportResumePdfController,
 } = require("../controllers/exportPdfControllers/exportPdfControllers");
 const {
+  gdprDataExportController,
+  gdprDeletionRequestController,
+  gdprDeletionConfirmController,
+} = require("../controllers/gdprControllers/gdprController");
+const {
   getJobStatusController,
   getReAnalysisJobStatusController,
 } = require("../controllers/jobStatusControllers/jobStatusController");
@@ -143,5 +148,23 @@ router.post(
 
 // Audit logs route
 router.get("/my-activity", verifyAuthMiddleware(), auditLogsController);
+
+// ---------------------- GDPR routes -------------------------------------------
+// Data Export
+router.get("/data-export", verifyAuthMiddleware(), gdprDataExportController);
+
+// Deletion Request
+router.post(
+  "/data-delete/request",
+  verifyAuthMiddleware(),
+  gdprDeletionRequestController,
+);
+
+// Confirm Deletion
+router.post(
+  "/data-delete/confirm",
+  verifyAuthMiddleware(),
+  gdprDeletionConfirmController,
+);
 
 module.exports = router;
