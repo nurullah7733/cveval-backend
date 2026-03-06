@@ -33,11 +33,22 @@ const {
   meUserController,
 } = require("../controllers/usersController/usersController");
 const verifyAuthMiddleware = require("../middlewares/authVerifyMiddleware");
+const adminMiddleware = require("../middlewares/adminMiddleware");
 const {
   checkUserTierAndFilterData,
 } = require("../middlewares/checkUserTierAndFilterDataMiddleware");
 const { uploadFiles } = require("../middlewares/fileUploadMiddleware");
 const { sendAnalysisCompleteEmail } = require("../utils/emailService");
+const {
+  getDeletedUsersController,
+  getGdprDeletionRequestsController,
+  getAuditLogsController,
+  getAdminStatsController,
+  getUsersController,
+  getAdminsController,
+  grantAdminController,
+  revokeAdminController,
+} = require("../controllers/adminControllers/adminController");
 
 const router = require("express").Router();
 
@@ -165,6 +176,61 @@ router.post(
   "/data-delete/confirm",
   verifyAuthMiddleware(),
   gdprDeletionConfirmController,
+);
+
+// ----------------------- Admin routes -------------------------------------------
+
+router.get(
+  "/admin/deleted-users",
+  verifyAuthMiddleware(),
+  adminMiddleware(),
+  getDeletedUsersController,
+);
+router.get(
+  "/admin/gdpr-deletion-requests",
+  verifyAuthMiddleware(),
+  adminMiddleware(),
+  getGdprDeletionRequestsController,
+);
+router.get(
+  "/admin/audit-logs",
+  verifyAuthMiddleware(),
+  adminMiddleware(),
+  getAuditLogsController,
+);
+router.get(
+  "/admin/stats",
+  verifyAuthMiddleware(),
+  adminMiddleware(),
+  getAdminStatsController,
+);
+router.get(
+  "/admin/users",
+  verifyAuthMiddleware(),
+  adminMiddleware(),
+  getUsersController,
+);
+
+// -------------- Admin related list ------------------------------------------
+router.get(
+  "/admin/admins",
+  verifyAuthMiddleware(),
+  adminMiddleware(),
+  getAdminsController,
+);
+
+router.post(
+  "/admin/create-admin",
+  verifyAuthMiddleware(),
+  adminMiddleware(),
+  grantAdminController,
+);
+
+router.post(
+  "/admin/remove-admin",
+  verifyAuthMiddleware(),
+  adminMiddleware(),
+  revokeAdminController,
 );
 
 module.exports = router;

@@ -23,6 +23,12 @@ var userSchema = new mongoose.Schema(
       lowercase: true,
       index: true,
     },
+    role: {
+      type: String,
+      enum: ["user", "admin", "superadmin"],
+      default: "user",
+      index: true,
+    },
     clerkUserId: { type: String, index: true, unique: true },
     imageUrl: { type: String },
     provider: {
