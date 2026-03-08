@@ -49,6 +49,7 @@ const {
   grantAdminController,
   revokeAdminController,
 } = require("../controllers/adminControllers/adminController");
+const { analysisLimiter } = require("../middlewares/rateLimitMiddleware");
 
 const router = require("express").Router();
 
@@ -63,6 +64,7 @@ router.get("/me", meUserController);
 router.post(
   "/resume-analysis",
   verifyAuthMiddleware(),
+  analysisLimiter,
   checkUserTierAndFilterData(),
   uploadFiles.single("file"),
   resumeAnalysisController,
@@ -85,6 +87,7 @@ router.get(
 router.post(
   "/resume-reanalysis",
   verifyAuthMiddleware(),
+  analysisLimiter,
   checkUserTierAndFilterData(),
   resumeReAnalysisController,
 );

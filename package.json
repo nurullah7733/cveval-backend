@@ -15,7 +15,7 @@
     "@aws-sdk/client-s3": "^3.864.0",
     "@aws-sdk/lib-storage": "^3.864.0",
     "@clerk/express": "^1.7.18",
-    "body-parser": "^2.2.0",
+    "body-parser": "^2.2.2",
     "bullmq": "^5.70.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
@@ -23,23 +23,30 @@
     "dayjs": "^1.11.13",
     "dotenv": "^17.2.1",
     "express": "^5.1.0",
-    "express-rate-limit": "^8.0.1",
-    "express-xss-sanitizer": "^2.0.0",
+    "express-rate-limit": "^8.3.0",
+    "express-xss-sanitizer": "^2.0.1",
     "helmet": "^8.1.0",
     "hpp": "^0.2.3",
     "ioredis": "^5.9.3",
-    "lodash": "^4.17.21",
-    "mammoth": "^1.10.0",
+    "lodash": "^4.17.23",
+    "mammoth": "^1.11.0",
+    "minio": "^8.0.7",
     "mongo-sanitize": "^1.1.0",
     "mongoose": "^8.17.0",
-    "multer": "^2.0.2",
+    "multer": "^2.1.1",
     "node-global-storage": "^3.0.1",
-    "nodemon": "^3.1.10",
     "openai": "^5.12.2",
     "pdf-parse": "^1.1.1",
     "pdfkit": "^0.17.2",
+    "qs": "^6.15.0",
     "resend": "^6.9.3",
     "stripe": "^18.5.0",
     "zod": "^3.25.76"
+  },
+  "overrides": {
+    "fast-xml-parser": "^4.5.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
   }
 }

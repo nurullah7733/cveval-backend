@@ -87,7 +87,7 @@ const sendReAnalysisCompleteEmail = async (userEmail, userName, jobData) => {
   console.log("sendReAnalysisCompleteEmail to jobData:", jobData);
 
   try {
-    await resend.emails.send({
+    const response = await resend.emails.send({
       from: FROM,
       to: userEmail,
       subject: "✅ Your CV Re-Analysis is Ready!",
@@ -158,7 +158,7 @@ const sendAnalysisFailedEmail = async (userEmail, userName, filename) => {
   if (!userEmail) return;
 
   try {
-    await resend.emails.send({
+    const response = await resend.emails.send({
       from: FROM,
       to: userEmail,
       subject: "❌ CV Analysis Failed — Please Try Again",
@@ -214,7 +214,7 @@ const sendGdprConfirmationEmail = async (
   if (!userEmail) return;
   try {
     const confirmUrl = `${process.env.FRONTEND_URL}/gdpr/confirm-deletion?code=${confirmationCode}`;
-    await resend.emails.send({
+    const response = await resend.emails.send({
       from: FROM,
       to: userEmail,
       subject: "⚠️ Confirm Your Account Deletion Request",
@@ -254,6 +254,9 @@ const sendGdprConfirmationEmail = async (
         </html>
       `,
     });
+    if (response.error) {
+      console.error("❌ Resend error:", response.error);
+    }
   } catch (err) {
     console.error("❌ GDPR confirmation email failed:", err.message);
   }
@@ -263,7 +266,7 @@ const sendGdprConfirmationEmail = async (
 const sendGdprDeletionCompleteEmail = async (userEmail, userName) => {
   if (!userEmail) return;
   try {
-    await resend.emails.send({
+    const response = await resend.emails.send({
       from: FROM,
       to: userEmail,
       subject: "✅ Your Data Has Been Deleted",
@@ -302,6 +305,9 @@ const sendGdprDeletionCompleteEmail = async (userEmail, userName) => {
         </html>
       `,
     });
+    if (response.error) {
+      console.error("❌ Resend error:", response.error);
+    }
   } catch (err) {
     console.error("❌ GDPR deletion complete email failed:", err.message);
   }

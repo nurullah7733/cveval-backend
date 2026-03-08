@@ -40,7 +40,17 @@ app.use(
   }),
 );
 
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        connectSrc: ["'self'", process.env.FRONTEND_URL],
+      },
+    },
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
 
 // mongoSanitize Middleware
 const mongoSanitizeMiddleware = (req, res, next) => {
@@ -58,21 +68,22 @@ app.use(hpp());
 app.use(clerkMiddleware());
 
 // request limit
-app.use(express.json({ limit: "50mb" }));
-app.use(express.urlencoded({ limit: "50mb" }));
+app.use(express.json({ limit: "15mb" }));
+app.use(express.urlencoded({ limit: "15mb" }));
 
 // Body Parser Implement
-app.use(bodyParser.json({ limit: "2mb" }));
-app.use(bodyParser.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 // Request Rate Limit
-const limiter = rateLimit({ windowMs: 15 * 60 * 100, max: 3000 });
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  message: { status: "fail", data: "Too many requests" },
+});
 app.use(limiter);
 
 // ******* its for cloud database *******
-let URI =
-  "mongodb+srv://mnurullah:<db_password>@cluster0.ftopmqc.mongodb.net/cvevaluatordb?retryWrites=true&w=majority&appName=Cluster0";
+let URI = process.env.DATABASE_URI;
 
 let OPTION = {
   user: process.env.DATABASE_USER,

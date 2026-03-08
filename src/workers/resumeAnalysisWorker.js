@@ -57,9 +57,14 @@ const worker = new Worker(
       const cachedUrl = job.data._cachedFileUrl; // job.data save URL
 
       if (cachedUrl) {
-        // attempt upload, reuse
         uploadResult = { Location: cachedUrl };
       } else {
+        try {
+          await fs.promises.access(tmpPath);
+        } catch {
+          throw new Error(`Temp file missing on retry: ${tmpPath}`);
+        }
+
         uploadResult = await uploadFileToS3(
           s3,
           tmpPath,
@@ -224,6 +229,11 @@ const worker = new Worker(
       };
     } catch (err) {
       if (transactionStarted) await session.abortTransaction();
+      console.error("❌ Worker error details:", {
+        message: err.message,
+        stack: err.stack,
+        name: err.name,
+      });
       throw err;
     } finally {
       session.endSession();

@@ -22,7 +22,7 @@ async function uploadFileToS3(
   buildObjectKey, // e.g., "resumes/2024-10-01/1234567890abcdef.pdf"
   contentType, // e.g., "application/pdf"
   userId, // userId from auth
-  reqFileOriginalName // req.file.originalname
+  reqFileOriginalName, // req.file.originalname
 ) {
   const upload = new Upload({
     client,
@@ -36,7 +36,7 @@ async function uploadFileToS3(
       //   ServerSideEncryption: "AES256", // SSE-S3
       ContentDisposition: `inline; filename="${reqFileOriginalName.replace(
         /"/g,
-        ""
+        "",
       )}"`,
       Metadata: {
         app: "resume-evaluator-ai",
