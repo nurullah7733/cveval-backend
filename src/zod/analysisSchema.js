@@ -452,7 +452,7 @@ const analysisZ = z
     region: stringOrNull,
     desiredSalary: z.number().int().nullable().optional(),
     personaInferenceConfidence: z.number().min(0).max(1).nullable().optional(),
-    scores: ScoresZ.optional(),
+    scores: ScoresZ.nullable().optional(),
     breakdown: BreakdownZ.optional(),
     jobFit: JobFitZ.optional(),
     interview: InterviewZ.optional(),

@@ -120,6 +120,12 @@ async function chatGenerate({
       const headers = getHeaders(err);
 
       if (!isRetryable(err) || attempt >= retries) {
+        console.error("❌ LLM error detail:", {
+          status,
+          message: err?.message,
+          errorBody: err?.error || err?.cause || err?.response?.data,
+        });
+
         const e = new Error(`chatGenerate failed (status=${status})`);
         e.status = status;
         e.headers = headers;

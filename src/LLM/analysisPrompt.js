@@ -11,7 +11,7 @@ Keep all scores as integers 0–100. Use ISO 4217 currency codes.`;
 
 const schemaStr = fs.readFileSync(
   path.join(__dirname, "./promptOutputSchema.json"),
-  "utf8"
+  "utf8",
 );
 
 function buildMessages(
@@ -21,7 +21,7 @@ function buildMessages(
   industry = null,
   actor, // "candidate" | "hiring_manager"
   persona = null, // "entry_level" | "professional_level" | null
-  desiredSalary = null
+  desiredSalary = null,
 ) {
   // Prepare JSON-safe mirrors for inputs
   const industryJsonStr = industry == null ? "null" : JSON.stringify(industry);
@@ -80,18 +80,17 @@ NUMERIC-PROOFING (applies to ALL generated text: summary, experience, projects, 
 - Forbidden: Fabricated or implied metrics (e.g., "~30% improvement" when not in the resume).
 
 TASKS:
-1) scores.overall (0–100)
-2) breakdown: structure/language/keywords/experience (each 0–100)
-3) jobFit object with:
+1) breakdown: structure/language/keywords/experience (each 0–100)
+2) jobFit object with:
    - score (0–100): Direct match percentage between resume skills/keywords and job description
    - keywordMatch (0–100)
    - skillsAlignment (0–100)
    - benchmark (string): e.g., "Based on 850 similar profiles in Bangladesh"
-4) interview.probability (%) + 1-line rationale + benchmark context
-5) salary (for the given REGION): min, max, currency, confidence (0–100), region = "{{region}}"
+3) interview.probability (%) + 1-line rationale + benchmark context
+4) salary (for the given REGION): min, max, currency, confidence (0–100), region = "{{region}}"
    - Echo the provided desired salary into salary.desired (or null if not provided).
    - Set salary.position, salary.deltaToMedianPct, salary.recommendedAsk = null (server computes).
-6) suggestions (3–6 baseline; may exceed to cover required terms): imperative one-liners; targetSection ∈ ["summary","experience","education","projects","skills","general","certifications","awards"]; priority 1–3.
+5) suggestions (3–6 baseline; may exceed to cover required terms): imperative one-liners; targetSection ∈ ["summary","experience","education","projects","skills","general","certifications","awards"]; priority 1–3.
    - If resumeSections.certifications is empty, include ≥1 suggestion with targetSection="certifications" (e.g., "Pursue AWS Certified Developer and add under Certifications").
    - If resumeSections.awards is empty, include ≥1 suggestion with targetSection="awards" (e.g., "Add Awards section if you have hackathon wins or academic honors").
    - Coverage rule: For EVERY term in optimization.keywordGaps[] AND premiumInsights.atsCoverage.missing[].term, include at least one suggestions[] item containing that exact term (case-insensitive), with a concrete targetSection. Idempotent: no exact-duplicate "text".
@@ -101,15 +100,15 @@ TASKS:
      * Else (summary exists) → NEVER use "Add a summary section". Use "Refine your summary ..." phrasing and include exact missing terms as needed (e.g., 'RESTful APIs', 'Docker', 'TypeScript') for ATS alignment.
    - Do NOT include fabricated numeric claims in suggestions text.
 
-7) optimization: certifications[], languages[], skills[], achievements[], keywordGaps[]
-8) careerPaths (2–3): industry-aligned roles[] ladder + accelerators[]
-9) trends (for REGION): direction ("up"|"down"|"flat"|"unknown"), note (1 line), monthlyGrowth (e.g., "+22%", "-5%", "stable")
-10) marketInsights object with:
+6) optimization: certifications[], languages[], skills[], achievements[], keywordGaps[]
+7) careerPaths (2–3): industry-aligned roles[] ladder + accelerators[]
+8) trends (for REGION): direction ("up"|"down"|"flat"|"unknown"), note (1 line), monthlyGrowth (e.g., "+22%", "-5%", "stable")
+9) marketInsights object with:
     - regionalDemand (string)
     - competitionLevel ("High"|"Medium"|"Low")
     - optimalTiming (string | null)
     - demandDrivers[]
-11) premiumInsights (ALWAYS):
+10) premiumInsights (ALWAYS):
     - atsCoverage: { exactPct, partialPct, stemPct, missing[{term, weight 0–1}], top3Actions[string] }
       * Top 3 Actions (exactly 3):
         · premiumInsights.atsCoverage.top3Actions MUST contain EXACTLY three concise action strings.
@@ -125,7 +124,7 @@ TASKS:
     - shortlist[]: [{title, requirements[]}]
     - redFlags[]
 
-12) resumeSections (Always):
+11) resumeSections (Always):
     - personalInfo, summary, experience[], education[], skills, projects[], 
       certifications[], awards[], publications[], volunteer[], additional
     - **STRICT TYPE RULES:**

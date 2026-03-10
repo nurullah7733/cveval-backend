@@ -18,6 +18,7 @@ const {
   sendAnalysisFailedEmail,
 } = require("../utils/emailService");
 const AuditLogger = require("../utils/auditLogger");
+const { calculateOverallScore } = require("../LLM/llmUtilsFn/calculateScores");
 
 const worker = new Worker(
   "resume-analysis",
@@ -116,6 +117,7 @@ const worker = new Worker(
       const cleanJson = safeJson(text);
 
       const parsed = analysisZ.parse(cleanJson);
+      calculateOverallScore(parsed);
       parsed.filename = fileInfo.filename;
       parsed.version = 1;
       parsed.isLatest = true;

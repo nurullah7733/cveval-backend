@@ -17,6 +17,7 @@ const {
   sendAnalysisFailedEmail,
 } = require("../utils/emailService");
 const AuditLogger = require("../utils/auditLogger");
+const { calculateOverallScore } = require("../LLM/llmUtilsFn/calculateScores");
 
 const reAnalysisWorker = new Worker(
   "resume-reanalysis",
@@ -103,6 +104,9 @@ const reAnalysisWorker = new Worker(
 
       const cleanJson = safeJson(reAnalysisText);
       const parsed = analysisZ.parse(cleanJson);
+
+      // Calculate overall score
+      calculateOverallScore(parsed);
 
       // Step 3: Transaction
       await job.updateProgress({
@@ -230,6 +234,11 @@ const reAnalysisWorker = new Worker(
       };
     } catch (err) {
       if (transactionStarted) await session.abortTransaction();
+      console.error("❌ Reanalysis error details:", {
+        message: err.message,
+        stack: err.stack,
+        name: err.name,
+      });
       throw err;
     } finally {
       session.endSession();

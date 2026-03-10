@@ -10,7 +10,6 @@ const { s3, deleteFileFromS3 } = require("../../utils/s3");
 const analysisModel = require("../../models/analysisModel");
 const resumeModel = require("../../models/resumeModel");
 
-const {} = require("../../LLM/materializePrompt");
 const listService = require("../../services/listServices");
 
 const getDetailsByIdOneJoinService = require("../../services/getDetailsByOneJoinServices");

@@ -84,8 +84,6 @@ const sendAnalysisCompleteEmail = async (userEmail, userName, jobData) => {
 const sendReAnalysisCompleteEmail = async (userEmail, userName, jobData) => {
   if (!userEmail) return;
 
-  console.log("sendReAnalysisCompleteEmail to jobData:", jobData);
-
   try {
     const response = await resend.emails.send({
       from: FROM,
