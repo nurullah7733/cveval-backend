@@ -78,6 +78,19 @@ exports.createUserController = async (req, res) => {
 
 // for check subcription (refech)
 exports.meUserController = async (req, res) => {
+  //  Test bypass
+  if (process.env.BYPASS_AUTH === "true") {
+    const userId = req.user?.userId;
+    const cacheKey = `user:me:${userId}`;
+    const cached = await safeGet(cacheKey);
+    if (cached) return res.status(200).json(cached);
+
+    const userData = await userModel.find({ clerkUserId: userId }).lean();
+    const result = { status: "success", data: userData };
+    await safeSet(cacheKey, JSON.stringify(result), 300);
+    return res.status(200).json(result);
+  }
+
   const { userId } = getAuth(req);
   if (!userId) return res.status(401).json({ status: "unauthorized" });
 

@@ -58,7 +58,7 @@ router.get("/health", (_req, res) => res.json({ ok: true }));
 
 // User creation route
 router.get("/create-user", createUserController);
-router.get("/me", meUserController);
+router.get("/me", verifyAuthMiddleware(), meUserController);
 
 //  resume analysis route
 router.post(

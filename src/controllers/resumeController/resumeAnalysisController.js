@@ -506,6 +506,14 @@ exports.getDetailsAResumesController = async (req, res) => {
       joinStage1,
     );
 
+    // empty check
+    if (!resumesData?.data?.length) {
+      return res.status(404).json({
+        status: "fail",
+        data: "Resume not found",
+      });
+    }
+
     // Cache save - 10 minutes
     await safeSet(cacheKey, resumesData, 600);
 

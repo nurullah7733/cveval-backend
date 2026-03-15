@@ -1,2 +1,19 @@
+# Dependencies
 node_modules
+
+
+# Environment
 .env
+.env.local
+
+
+# Jest Coverage
+coverage/
+
+
+# Logs
+logs/
+*.log
+
+
+text.txt

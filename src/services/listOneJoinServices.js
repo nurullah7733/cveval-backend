@@ -8,7 +8,7 @@ const listOneJoinService = async (
   let perPage = Number(Request.params.perPage);
   let searchKeyword = Request.params.searchKeyword;
   let skipRow = (pageNo - 1) * perPage;
-  let userId = req?.user?.userId;
+  let userId = Request?.user?.userId;
 
   try {
     let data;

@@ -99,7 +99,7 @@ exports.gdprDataExportController = async (req, res) => {
       "Content-Disposition",
       `attachment; filename="gdpr-export-${Date.now()}.json"`,
     );
-    return res.json(gdprData);
+    return res.status(200).json({ status: "success", data: gdprData });
   } catch (err) {
     console.error("GDPR export error:", err);
     return res.status(500).json({ status: "fail", data: err.message });
@@ -121,7 +121,7 @@ exports.gdprDeletionRequestController = async (req, res) => {
     });
 
     if (existing) {
-      return res.status(400).json({
+      return res.status(409).json({
         status: "fail",
         data: "A deletion request already exists. Check your email for confirmation link.",
         expiresAt: existing.expiresAt,
@@ -173,7 +173,7 @@ exports.gdprDeletionConfirmController = async (req, res) => {
     const userId = req?.user?.userId;
 
     if (!confirmationCode) {
-      return res.status(400).json({
+      return res.status(404).json({
         status: "fail",
         data: "confirmationCode is required",
       });
@@ -187,7 +187,7 @@ exports.gdprDeletionConfirmController = async (req, res) => {
     });
 
     if (!deletion) {
-      return res.status(400).json({
+      return res.status(404).json({
         status: "fail",
         data: "Invalid or expired confirmation code.",
       });

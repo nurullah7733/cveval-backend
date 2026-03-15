@@ -1,6 +1,7 @@
 const express = require("express");
 require("dotenv").config();
 require("dotenv").config({ path: ".env.development" }); // for development env
+
 require("./src/utils/redis"); // Redis connection
 require("./src/workers/resumeAnalysisWorker");
 require("./src/workers/resumeReAnalysisWorker");
@@ -100,10 +101,13 @@ async function connectDB() {
   }
 }
 
-connectDB();
+// Only connect to the database if not in test environment
+if (process.env.NODE_ENV !== "test") {
+  connectDB();
+}
 
 // Routing Implement
-app.use("/", router);
+app.use("/api/", router);
 
 app.all("/*splat", (req, res) => {
   res.status(404).json({
