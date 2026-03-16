@@ -6,6 +6,96 @@ const AnalysisModel = require("../../../src/models/analysisModel");
 const TestFactories = require("../../fixtures/factories");
 const mongoose = require("mongoose");
 
+const os = require("os");
+const path = require("path");
+const fs = require("fs");
+
+// S3 mock
+jest.mock("../../../src/utils/s3", () => ({
+  s3: {},
+  uploadFileToS3: jest.fn().mockResolvedValue({
+    Location: "https://mock-s3.com/test.pdf",
+  }),
+  deleteFileFromS3: jest.fn().mockResolvedValue(true),
+}));
+
+// extractText mock
+jest.mock("../../../src/utils/extractText", () => ({
+  extractTextSmart: jest
+    .fn()
+    .mockResolvedValue(
+      "John Doe Software Engineer JavaScript Node.js React experienced developer",
+    ),
+}));
+
+// verifyFileSignature mock
+jest.mock("../../../src/utils/verifyFileSignature", () => ({
+  verifyFileSignature: jest.fn().mockResolvedValue("PDF"),
+}));
+
+describe("POST /api/resume-analysis", () => {
+  it("should return 400 without file", async () => {
+    const res = await request(app)
+      .post("/api/resume-analysis")
+      .send({ jdText: "Developer role", region: "germany" });
+    expect(res.status).toBe(400);
+  });
+
+  it("should queue analysis with valid PDF", async () => {
+    // temp PDF file বানাই
+    const tmpPdf = path.join(os.tmpdir(), "test.pdf");
+    fs.writeFileSync(tmpPdf, "%PDF-1.4 test content for analysis");
+
+    const res = await request(app)
+      .post("/api/resume-analysis")
+      .attach("file", tmpPdf)
+      .field("jdText", "Developer role")
+      .field("region", "germany")
+      .field("actor", "candidate");
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("processing");
+    expect(res.body.data.jobId).toBeDefined();
+
+    fs.unlinkSync(tmpPdf);
+  });
+
+  it("should return 422 for empty PDF", async () => {
+    // extractText empty return করবে
+    const { extractTextSmart } = require("../../../src/utils/extractText");
+    extractTextSmart.mockResolvedValueOnce("");
+
+    const tmpPdf = path.join(os.tmpdir(), "empty.pdf");
+    fs.writeFileSync(tmpPdf, "%PDF-1.4");
+
+    const res = await request(app)
+      .post("/api/resume-analysis")
+      .attach("file", tmpPdf)
+      .field("actor", "candidate");
+
+    expect(res.status).toBe(422);
+    fs.unlinkSync(tmpPdf);
+  });
+
+  it("should return 422 for unknown file type", async () => {
+    const {
+      verifyFileSignature,
+    } = require("../../../src/utils/verifyFileSignature");
+    verifyFileSignature.mockResolvedValueOnce("UNKNOWN");
+
+    const tmpPdf = path.join(os.tmpdir(), "bad.pdf");
+    fs.writeFileSync(tmpPdf, "XXXXX bad content");
+
+    const res = await request(app)
+      .post("/api/resume-analysis")
+      .attach("file", tmpPdf)
+      .field("actor", "candidate");
+
+    expect(res.status).toBe(422);
+    fs.unlinkSync(tmpPdf);
+  });
+});
+
 describe("Resume Routes", () => {
   let testUser;
   let testResume;

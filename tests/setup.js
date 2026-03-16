@@ -34,6 +34,18 @@ jest.mock("bullmq", () => ({
   })),
 }));
 
+// Resend mock
+jest.mock("resend", () => ({
+  Resend: jest.fn().mockImplementation(() => ({
+    emails: {
+      send: jest.fn().mockResolvedValue({
+        data: { id: "mock-email-id" },
+        error: null,
+      }),
+    },
+  })),
+}));
+
 const mongoose = require("mongoose");
 const { MongoMemoryServer } = require("mongodb-memory-server");
 

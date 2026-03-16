@@ -3,6 +3,31 @@ const app = require("../../../app");
 const UserModel = require("../../../src/models/userModel");
 const TestFactories = require("../../fixtures/factories");
 
+jest.mock("@clerk/express", () => ({
+  clerkMiddleware: () => (req, res, next) => next(),
+  getAuth: jest.fn().mockImplementation(() => {
+    // BYPASS_AUTH false to be null return
+    if (process.env.BYPASS_AUTH === "false") {
+      return { userId: null };
+    }
+    return { userId: "test_user_123" };
+  }),
+  clerkClient: {
+    users: {
+      getUser: jest.fn().mockResolvedValue({
+        id: "test_user_123",
+        firstName: "John",
+        lastName: "Doe",
+        emailAddresses: [
+          { id: "email_1", emailAddress: "nurullah7733@gmail.com" },
+        ],
+        primaryEmailAddressId: "email_1",
+      }),
+      deleteUser: jest.fn().mockResolvedValue(true),
+    },
+  },
+}));
+
 describe("GDPR Routes", () => {
   let testUser;
 
@@ -83,5 +108,13 @@ describe("GDPR Routes", () => {
       .send({ confirmationCode: request_.confirmationCode });
     expect(res.status).toBe(200);
     expect(res.body.status).toBe("success");
+  });
+
+  // User not found case
+  it("should return 404 when user not found in data-export", async () => {
+    // user delete করি
+    await UserModel.deleteMany({});
+    const res = await request(app).get("/api/data-export");
+    expect(res.status).toBe(404);
   });
 });
