@@ -108,6 +108,7 @@ if (process.env.NODE_ENV !== "test") {
 
 // Routing Implement
 app.use("/api/", router);
+// app.use("/", router);
 
 app.all("/*splat", (req, res) => {
   res.status(404).json({
