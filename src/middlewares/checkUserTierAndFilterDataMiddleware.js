@@ -1,5 +1,4 @@
-const resumeModel = require("../models/resumeModel");
-
+// Middleware to check user tier and filter analysis data for free users
 const checkUserTierAndFilterData = () => {
   return async (req, res, next) => {
     const isPro = req.user?.isPro || false;
@@ -9,20 +8,24 @@ const checkUserTierAndFilterData = () => {
     res.json = function (data) {
       // Only filter analysis data for free users
       if (!isPro) {
-        if (data?.analysisResult) {
+        if (data?.data?.result?.analysisResult) {
+          // job status completed — filter analysisResult
+          data.data.result.analysisResult = filterAnalysisDataForFree(
+            data.data.result.analysisResult,
+          );
+        } else if (data?.analysisResult) {
           data.analysisResult = filterAnalysisDataForFree(data.analysisResult);
         } else if (data?.data?.[0]?.analysesData?.[0]) {
+          // history/list response
           data.data[0].analysesData[0] = filterAnalysisDataForFree(
             data.data[0].analysesData[0],
           );
-        } else if (data?.data) {
-          data.data = filterAnalysisDataForFree(data.data);
         }
 
         if (
-          data.analysisResult ||
-          data?.data?.[0]?.analysesData?.[0] ||
-          data.data
+          data?.data?.result?.analysisResult ||
+          data?.analysisResult ||
+          data?.data?.[0]?.analysesData?.[0]
         ) {
           // Add upgrade prompt
           data.upgradeInfo = {
@@ -49,7 +52,7 @@ const checkUserTierAndFilterData = () => {
   };
 };
 
-// Function to filter analysis data for free users
+// Utility function to filter analysis data for free users
 const filterAnalysisDataForFree = (analysisData) => {
   return {
     _id: analysisData._id,

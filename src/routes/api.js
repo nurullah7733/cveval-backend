@@ -65,7 +65,6 @@ router.post(
   "/resume-analysis",
   verifyAuthMiddleware(),
   analysisLimiter,
-  checkUserTierAndFilterData(),
   uploadFiles.single("file"),
   resumeAnalysisController,
 );
@@ -74,6 +73,7 @@ router.post(
 router.get(
   "/jobs/analysis/:jobId",
   verifyAuthMiddleware(),
+  checkUserTierAndFilterData(),
   getJobStatusController,
 );
 // ReAnalysis job status

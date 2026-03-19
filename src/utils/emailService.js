@@ -81,8 +81,21 @@ const sendAnalysisCompleteEmail = async (userEmail, userName, jobData) => {
 };
 
 // ReAnalysis Complete Email
-const sendReAnalysisCompleteEmail = async (userEmail, userName, jobData) => {
+const sendReAnalysisCompleteEmail = async (
+  userEmail,
+  userName,
+  previousAnalysisScoreOverall,
+  jobData,
+) => {
   if (!userEmail) return;
+
+  const prevScore = previousAnalysisScoreOverall ?? "N/A";
+  const newScore = jobData?.scores?.overall ?? "N/A";
+  const improved =
+    typeof prevScore === "number" && typeof newScore === "number";
+  const diff = improved ? newScore - prevScore : null;
+  const diffLabel = diff !== null ? (diff >= 0 ? `+${diff}` : `${diff}`) : null;
+  const diffColor = diff !== null && diff >= 0 ? "#166534" : "#991B1B";
 
   try {
     const response = await resend.emails.send({
@@ -92,49 +105,74 @@ const sendReAnalysisCompleteEmail = async (userEmail, userName, jobData) => {
       html: `
         <!DOCTYPE html>
         <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          </head>
           <body style="font-family: Arial, sans-serif; background: #f9fafb; margin: 0; padding: 0;">
             <div style="max-width: 600px; margin: 40px auto; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
-              
+
+              <!-- Header -->
               <div style="background: #1E3A8A; padding: 32px 40px;">
                 <h1 style="color: white; margin: 0; font-size: 24px;">CV Evaluator AI</h1>
-                <p style="color: #93C5FD; margin: 8px 0 0 0;">Professional Resume Analysis</p>
+                <p style="color: #93C5FD; margin: 8px 0 0 0; font-size: 14px;">Professional Resume Analysis</p>
               </div>
 
+              <!-- Body -->
               <div style="padding: 40px;">
-                <h2 style="color: #111827; margin: 0 0 16px 0;">Hi ${userName || "there"} 👋</h2>
-                <p style="color: #6B7280; font-size: 16px; line-height: 1.6; margin: 0 0 24px 0;">
-                  Your CV re-analysis is complete! Here's how you improved:
+                <h2 style="color: #111827; margin: 0 0 8px 0;">Hi ${userName || "there"} 👋</h2>
+                <p style="color: #6B7280; font-size: 16px; line-height: 1.6; margin: 0 0 28px 0;">
+                  Your CV re-analysis is complete! Here's how your score changed:
                 </p>
 
                 <!-- Score Comparison -->
-                <div style="display: flex; gap: 16px; margin-bottom: 24px;">
-                  
-                  <div style="flex: 1; background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 8px; padding: 20px; text-align: center;">
-                    <p style="color: #92400E; font-size: 12px; margin: 0 0 4px 0; font-weight: bold;">PREVIOUS</p>
-                    <p style="color: #92400E; font-size: 36px; font-weight: bold; margin: 0;">
-                      ${jobData?.scores?.overall ?? "N/A"}%
-                    </p>
-                  </div>
+              <div style="margin-bottom: 24px;">
+               
+                    <!-- Previous Score -->
+                    <div style="background: #FEF9C3; border: 1px solid #FDE047; border-radius: 10px; padding: 20px; text-align: center; margin-bottom: 12px;">
+                      <p style="color: #713F12; font-size: 11px; font-weight: bold; letter-spacing: 1px; margin: 0 0 6px 0;">PREVIOUS SCORE</p>
+                      <p style="color: #92400E; font-size: 44px; font-weight: bold; margin: 0; line-height: 1;">${prevScore}${typeof prevScore === "number" ? "%" : ""}</p>
+                      <p style="color: #A16207; font-size: 12px; margin: 6px 0 0 0;">v${(jobData?.version ?? 1) - 1}</p>
+                    </div>
 
-                  <div style="flex: 1; background: #F0FDF4; border: 1px solid #86EFAC; border-radius: 8px; padding: 20px; text-align: center;">
-                    <p style="color: #166534; font-size: 12px; margin: 0 0 4px 0; font-weight: bold;">NEW VERSION</p>
-                    <p style="color: #166534; font-size: 36px; font-weight: bold; margin: 0;">
-                      v${jobData?.version ?? "N/A"}
-                    </p>
-                  </div>
+                    <!-- Arrow + Diff -->
+                    <div style="text-align: center; margin: 12px 0;">
+                      <div style="font-size: 22px; color: #6B7280;">↓</div>
+                      ${diffLabel ? `<div style="font-size: 13px; font-weight: bold; color: ${diffColor}; margin-top: 4px;">${diffLabel}%</div>` : ""}
+                    </div>
 
+                    <!-- New Score -->
+                    <div style="background: #F0FDF4; border: 1px solid #86EFAC; border-radius: 10px; padding: 20px; text-align: center; margin-bottom: 24px;">
+                      <p style="color: #14532D; font-size: 11px; font-weight: bold; letter-spacing: 1px; margin: 0 0 6px 0;">NEW SCORE</p>
+                      <p style="color: #166534; font-size: 44px; font-weight: bold; margin: 0; line-height: 1;">${newScore}${typeof newScore === "number" ? "%" : ""}</p>
+                      <p style="color: #15803D; font-size: 12px; margin: 6px 0 0 0;">v${jobData?.version ?? "N/A"}</p>
+                    </div>
+                   
                 </div>
 
-                <a href="${process.env?.FRONTEND_URL}/resume-details/${jobData?.resumeId}" 
+                <!-- File Info -->
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 18px; margin-bottom: 28px;">
+                  <p style="color: #64748B; font-size: 13px; margin: 0;">
+                    📄 <strong>${jobData?.filename || "Your CV"}</strong>
+                  </p>
+                </div>
+
+                <!-- CTA -->
+                <a href="${process.env?.FRONTEND_URL}/resume-details/${jobData?.resumeId}"
                    style="display: inline-block; background: #1E3A8A; color: white; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 16px; font-weight: bold;">
-                  View Full Analysis →
+                  View Full Re-Analysis →
                 </a>
+
+                <p style="color: #9CA3AF; font-size: 13px; margin: 32px 0 0 0;">
+                  If you have any questions, reply to this email or contact our support team.
+                </p>
               </div>
 
+              <!-- Footer -->
               <div style="background: #F9FAFB; padding: 24px 40px; border-top: 1px solid #E5E7EB;">
                 <p style="color: #9CA3AF; font-size: 12px; margin: 0; text-align: center;">
                   © ${new Date().getFullYear()} CV Evaluator AI. All rights reserved.<br>
-                  <a href="${process.env.FRONTEND_URL}/unsubscribe" style="color: #9CA3AF;">Unsubscribe</a>
+                  <a href="${process.env?.FRONTEND_URL}/unsubscribe" style="color: #9CA3AF;">Unsubscribe</a>
                 </p>
               </div>
 
@@ -143,6 +181,7 @@ const sendReAnalysisCompleteEmail = async (userEmail, userName, jobData) => {
         </html>
       `,
     });
+
     if (response.error) {
       console.error("❌ Resend error:", response.error);
     }

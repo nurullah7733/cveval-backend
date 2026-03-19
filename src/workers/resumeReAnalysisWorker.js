@@ -216,6 +216,7 @@ const reAnalysisWorker = new Worker(
       await sendReAnalysisCompleteEmail(
         user?.email,
         user?.firstName || "Hi there",
+        previousAnalysis?.scores?.overall,
         parsed,
       );
 
@@ -252,7 +253,7 @@ const reAnalysisWorker = new Worker(
 
 // Event Handlers
 reAnalysisWorker.on("completed", (job) => {
-  console.log(`✅ ReAnalysis Job ${job.id} completed`);
+  console.log(`ReAnalysis Job ${job.id} completed`);
 });
 
 reAnalysisWorker.on("failed", async (job, err) => {
