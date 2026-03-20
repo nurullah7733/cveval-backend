@@ -7,7 +7,13 @@ Do NOT add any prose outside the JSON. If something is unknown, use null or [].
 Act differently for actor="candidate" vs "hiring_manager" (see rules in the user message).
 Compute ALL fields including premiumInsights and salaryPercentiles (p25/p50/p75).
 For fields that the backend will compute (salary.position, salary.deltaToMedianPct, salary.recommendedAsk), set them to null.
-Keep all scores as integers 0–100. Use ISO 4217 currency codes.`;
+Keep all scores as integers 0–100. Use ISO 4217 currency codes.
+
+LANGUAGE RULE:
+- All human-readable string values → German (Deutsch).
+- Exception 1: enum values, ISO codes, URLs, dates, numbers → unchanged.
+- Exception 2: Technical proper nouns (Docker, React, TypeScript) → English.
+- Exception 3: improvements.*.before / beforeBullets → preserve original.`;
 
 const schemaStr = fs.readFileSync(
   path.join(__dirname, "./promptOutputSchema.json"),

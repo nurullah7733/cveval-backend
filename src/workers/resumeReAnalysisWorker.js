@@ -18,6 +18,7 @@ const {
 } = require("../utils/emailService");
 const AuditLogger = require("../utils/auditLogger");
 const { calculateOverallScore } = require("../LLM/llmUtilsFn/calculateScores");
+const { modelMeta } = require("../LLM/llmUtilsFn/modelMeta");
 
 const reAnalysisWorker = new Worker(
   "resume-reanalysis",
@@ -107,6 +108,7 @@ const reAnalysisWorker = new Worker(
 
       // Calculate overall score
       calculateOverallScore(parsed);
+      modelMeta(parsed, reAnalysisProvider, llmName);
 
       // Step 3: Transaction
       await job.updateProgress({

@@ -19,6 +19,7 @@ const {
 } = require("../utils/emailService");
 const AuditLogger = require("../utils/auditLogger");
 const { calculateOverallScore } = require("../LLM/llmUtilsFn/calculateScores");
+const { modelMeta } = require("../LLM/llmUtilsFn/modelMeta");
 
 const worker = new Worker(
   "resume-analysis",
@@ -117,7 +118,11 @@ const worker = new Worker(
       const cleanJson = safeJson(text);
 
       const parsed = analysisZ.parse(cleanJson);
+
+      // Calculate overall score and inject model meta BEFORE saving to DB
       calculateOverallScore(parsed);
+      modelMeta(parsed, provider, llmName);
+
       parsed.filename = fileInfo.filename;
       parsed.version = 1;
       parsed.isLatest = true;

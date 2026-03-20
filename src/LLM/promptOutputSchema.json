@@ -23,7 +23,6 @@
     "resumeSections",
     "premiumInsights",
     "improvements",
-    "modelMeta",
     "managerView"
   ],
   "additionalProperties": false,
@@ -797,17 +796,6 @@
           "minimum": 0,
           "maximum": 100
         }
-      }
-    },
-
-    "modelMeta": {
-      "type": "object",
-      "required": ["provider", "model", "promptVersion"],
-      "additionalProperties": false,
-      "properties": {
-        "provider": { "type": "string" },
-        "model": { "type": "string" },
-        "promptVersion": { "type": "string" }
       }
     }
   }
