@@ -26,8 +26,8 @@ jobs:
 
             echo "🔐 Injecting Gitea deploy key into server..."
             mkdir -p /root/.ssh
-            printf "%s\n" "${{ secrets.BACKEND_PRIVATE_DEPLOY_KEY }}" > /root/.ssh/GITEA_DEPLOY_KEY
-            chmod 600 /root/.ssh/GITEA_DEPLOY_KEY
+            printf "%s\n" "${{ secrets.BACKEND_PRIVATE_DEPLOY_KEY }}" > /root/.ssh/GITEA_BACKEND_DEPLOY_KEY
+            chmod 600 /root/.ssh/GITEA_BACKEND_DEPLOY_KEY
             ssh-keyscan -H -p 2222 g.falktron.com >> /root/.ssh/known_hosts 2>/dev/null || true
 
             echo "📁 Ensuring project directory exists..."
@@ -37,12 +37,12 @@ jobs:
             echo "🔍 Checking server repository state..."
             if [ ! -d "server/.git" ]; then
               echo "🆕 Cloning fresh backend repo..."
-              GIT_SSH_COMMAND="ssh -i /root/.ssh/GITEA_DEPLOY_KEY -p 2222 -o StrictHostKeyChecking=no" \
+              GIT_SSH_COMMAND="ssh -i /root/.ssh/GITEA_BACKEND_DEPLOY_KEY -p 2222 -o StrictHostKeyChecking=no" \
               git clone ssh://git@g.falktron.com:2222/orca26/CVEval-backend.git server
             else
               echo "♻️ Pulling latest changes..."
               cd server
-              GIT_SSH_COMMAND="ssh -i /root/.ssh/GITEA_DEPLOY_KEY -p 2222 -o StrictHostKeyChecking=no" \
+              GIT_SSH_COMMAND="ssh -i /root/.ssh/GITEA_BACKEND_DEPLOY_KEY -p 2222 -o StrictHostKeyChecking=no" \
               git fetch origin main
               git reset --hard origin/main
               cd ..
@@ -75,7 +75,7 @@ jobs:
             docker image prune -f --filter "label=com.docker.compose.service=backend"
 
             echo "🧽 Removing temporary deploy key..."
-            rm -f /root/.ssh/GITEA_DEPLOY_KEY
+            rm -f /root/.ssh/GITEA_BACKEND_DEPLOY_KEY
 
             echo "🎉 Backend deployment complete!"
           EOF
