@@ -49,7 +49,7 @@ jobs:
             fi
 
             echo "🔐 Creating backend .env..."
-            printf "%s\n" "${{ secrets.BACKEND_ENV }}" > server/.env
+            echo "${{ secrets.BACKEND_ENV }}" | base64 -d > server/.env
 
             echo "🐳 Rebuilding backend container only..."
             docker-compose stop backend
