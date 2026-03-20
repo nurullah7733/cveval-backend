@@ -54,7 +54,7 @@ jobs:
             echo "🐳 Rebuilding backend container only..."
             docker-compose stop backend
             docker-compose rm -f backend
-            docker-compose build backend
+            docker-compose build --no-cache backend
             docker-compose up -d --no-deps backend
 
             echo "⏳ Waiting for container to be healthy..."
