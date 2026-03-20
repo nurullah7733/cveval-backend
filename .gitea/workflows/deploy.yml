@@ -20,7 +20,10 @@ jobs:
           ssh-keyscan -H "${{ secrets.SERVER_IP }}" >> ~/.ssh/known_hosts
 
       - name: 🚀 SSH into Server and Deploy Backend
+        env:
+          BACKEND_ENV: ${{ secrets.BACKEND_ENV }}
         run: |
+          ENV_B64=$(printf '%s' "$BACKEND_ENV" | base64 -w 0)
           ssh -i ~/.ssh/VM_SSH_PRIVET_DEPLOY_KEY -o StrictHostKeyChecking=no root@${{ secrets.SERVER_IP }} <<EOF
             set -e
 
@@ -35,13 +38,13 @@ jobs:
             cd /opt/cveval
 
             echo "🔍 Checking server repository state..."
-            if [ ! -d "server/.git" ]; then
+            if [ ! -d "backend/.git" ]; then
               echo "🆕 Cloning fresh backend repo..."
               GIT_SSH_COMMAND="ssh -i /root/.ssh/GITEA_BACKEND_DEPLOY_KEY -p 2222 -o StrictHostKeyChecking=no" \
-              git clone ssh://git@g.falktron.com:2222/orca26/CVEval-backend.git server
+              git clone ssh://git@g.falktron.com:2222/orca26/CVEval-backend.git backend
             else
               echo "♻️ Pulling latest changes..."
-              cd server
+              cd backend
               GIT_SSH_COMMAND="ssh -i /root/.ssh/GITEA_BACKEND_DEPLOY_KEY -p 2222 -o StrictHostKeyChecking=no" \
               git fetch origin main
               git reset --hard origin/main
@@ -49,7 +52,7 @@ jobs:
             fi
 
             echo "🔐 Creating backend .env..."
-            echo "${{ secrets.BACKEND_ENV }}" | base64 -d > server/.env
+            echo "$ENV_B64" | base64 -d > backend/.env
 
             echo "🐳 Rebuilding backend container only..."
             docker-compose stop backend
