@@ -9,19 +9,16 @@ exports.createUserController = async (req, res) => {
     const { userId } = getAuth(req);
     if (!userId) return res.status(401).json({ status: "unauthorized" });
 
-    // Fresh profile from Clerk
     const user = await clerkClient.users.getUser(userId);
     if (!user)
       return res.status(404).json({ status: "fail", data: "User not found" });
 
-    // Email: primary > first
     const primaryEmailId = user.primaryEmailAddressId;
     const emailObj =
       user.emailAddresses?.find((e) => e.id === primaryEmailId) ||
       user.emailAddresses?.[0];
     const email = emailObj?.emailAddress || null;
 
-    // Provider detect (google/facebook/email/etc.)
     const provider =
       user.externalAccounts?.[0]?.provider ||
       user.identities?.[0]?.provider ||
@@ -32,7 +29,19 @@ exports.createUserController = async (req, res) => {
       user.username ||
       null;
 
-    // Upsert
+    // email check
+    if (email) {
+      const existingByEmail = await userModel.findOne({ email });
+
+      if (existingByEmail && existingByEmail.clerkUserId !== user.id) {
+        //  clerkUserId (account merge)
+        await userModel.findByIdAndUpdate(existingByEmail._id, {
+          $set: { clerkUserId: user.id },
+        });
+      }
+    }
+
+    // upsert
     const doc = await userModel.findOneAndUpdate(
       { clerkUserId: user.id },
       {
@@ -52,10 +61,8 @@ exports.createUserController = async (req, res) => {
       { new: true, upsert: true },
     );
 
-    // User update to cache clear
     await safeDel(`user:me:${user.id}`);
 
-    // Audit log - User created
     await AuditLogger.log({
       userId: user.id,
       action: "user.profile.synced",
@@ -69,6 +76,19 @@ exports.createUserController = async (req, res) => {
     return res.status(200).json({ status: "success", data: doc });
   } catch (error) {
     console.error("Error upserting user:", error);
+
+    // if duplicate gracefully handle
+    if (error.code === 11000) {
+      try {
+        const existing = await userModel.findOne({
+          email: error.keyValue?.email,
+        });
+        if (existing) {
+          return res.status(200).json({ status: "success", data: existing });
+        }
+      } catch (_) {}
+    }
+
     return res.status(400).json({
       status: "error",
       data: error.message || "Failed to upsert user",

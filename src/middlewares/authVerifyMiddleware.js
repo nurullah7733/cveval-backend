@@ -14,6 +14,7 @@ const verifyAuthMiddleware = () => {
           subscription: null,
           isPro: true,
           userTier: "pro",
+          role: "admin", // add role as admin for testing
         };
         return next();
       }
@@ -51,6 +52,7 @@ const verifyAuthMiddleware = () => {
         _id: dbUser?._id,
         subscription: dbUser?.subscription || null,
         isPro: isPro,
+        clerkUserId: dbUser?.clerkUserId,
         userTier: isPro ? "pro" : "free",
       };
 

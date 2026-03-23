@@ -194,10 +194,10 @@ exports.getUsersController = async (req, res) => {
     const filter = { deletedAt: null };
 
     // role filter
-    if (role) filter.role = role;
+    if (role != "0" && role != null) filter.role = role;
 
     // subscription status filter
-    if (status) filter["subscription.status"] = status;
+    if (status != "0" && status != null) filter["subscription.status"] = status;
 
     // search by email or name
     if (search != "0" && search != null) {
@@ -282,36 +282,50 @@ exports.grantAdminController = async (req, res) => {
   try {
     // Superadmin only
     if (req.adminRole !== "superadmin") {
-      return res.status(403).json({
+      return res.status(400).json({
         status: "fail",
         data: "Only superadmin can grant admin access",
       });
     }
 
-    const { targetUserId } = req.body;
-    if (!targetUserId) {
+    const { email } = req.body;
+
+    if (!email) {
       return res.status(400).json({
         status: "fail",
-        data: "targetUserId is required",
+        data: "Email is required",
+      });
+    }
+
+    // Check if user exists first
+    const existingUser = await UserModel.findOne({
+      email,
+      deletedAt: null,
+    }).lean();
+    if (!existingUser) {
+      return res.status(404).json({ status: "fail", data: "User not found" });
+    }
+
+    // Can't change superadmin role
+    if (existingUser.role === "superadmin") {
+      return res.status(400).json({
+        status: "fail",
+        data: "Cannot modify superadmin role",
       });
     }
 
     const user = await UserModel.findOneAndUpdate(
-      { clerkUserId: targetUserId, deletedAt: null },
+      { email, deletedAt: null },
       { $set: { role: "admin" } },
       { new: true },
     ).lean();
-
-    if (!user) {
-      return res.status(404).json({ status: "fail", data: "User not found" });
-    }
 
     // Audit log for granting admin access
     await AuditLogger.log({
       userId: req.user.userId,
       action: "admin.role.granted",
       resource: "User",
-      resourceId: targetUserId,
+      resourceId: email,
       result: "success",
       metadata: { grantedBy: req.user.userId, newRole: "admin" },
       req,
@@ -336,10 +350,10 @@ exports.revokeAdminController = async (req, res) => {
       });
     }
 
-    const { targetUserId } = req.body;
+    const { clerkUserId } = req.body;
 
     // can't remove myself
-    if (targetUserId === req.user.userId) {
+    if (clerkUserId === req.user.clerkUserId) {
       return res.status(400).json({
         status: "fail",
         data: "Cannot revoke your own admin access",
@@ -347,7 +361,8 @@ exports.revokeAdminController = async (req, res) => {
     }
 
     // check if target user exists and is admin
-    const targetUser = await UserModel.findOne({ clerkUserId: targetUserId })
+
+    const targetUser = await UserModel.findOne({ clerkUserId })
       .select("role email")
       .lean();
 
@@ -364,7 +379,7 @@ exports.revokeAdminController = async (req, res) => {
     }
 
     const user = await UserModel.findOneAndUpdate(
-      { clerkUserId: targetUserId },
+      { clerkUserId: clerkUserId },
       { $set: { role: "user" } },
       { new: true },
     ).lean();
@@ -378,7 +393,7 @@ exports.revokeAdminController = async (req, res) => {
       userId: req.user.userId,
       action: "admin.role.revoked",
       resource: "User",
-      resourceId: targetUserId,
+      resourceId: clerkUserId,
       result: "success",
       metadata: { revokedBy: req.user.userId },
       req,
