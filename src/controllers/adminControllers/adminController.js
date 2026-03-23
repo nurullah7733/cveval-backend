@@ -3,6 +3,7 @@ const UserModel = require("../../models/userModel");
 const AuditLogModel = require("../../models/auditLogModel");
 const DeletionRequest = require("../../models/deletionRequestModel");
 const resumeModel = require("../../models/resumeModel");
+const AnalysisModel = require("../../models/analysisModel");
 const AuditLogger = require("../../utils/auditLogger");
 
 // Deleted users list
@@ -128,23 +129,52 @@ exports.getAuditLogsController = async (req, res) => {
 // Dashboard stats
 exports.getAdminStatsController = async (req, res) => {
   try {
-    const [totalUsers, deletedUsers, pendingDeletions, totalResumes, proUsers] =
-      await Promise.all([
-        UserModel.countDocuments({ deletedAt: null }),
-        UserModel.countDocuments({ deletedAt: { $ne: null } }),
-        DeletionRequest.countDocuments({ status: "pending" }),
-        resumeModel.countDocuments(),
-        UserModel.countDocuments({ "subscription.status": "active" }),
-      ]);
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+    const [
+      activeUsers,
+      deletedUsers,
+      pendingDeletions,
+      totalResumes,
+      proUsers,
+      admins,
+      totalAnalyses,
+      newUsersLast30Days,
+      newAnalysesLast30Days,
+    ] = await Promise.all([
+      UserModel.countDocuments({ deletedAt: null }),
+      UserModel.countDocuments({ deletedAt: { $ne: null } }),
+      DeletionRequest.countDocuments({ status: "pending" }),
+      resumeModel.countDocuments(),
+      UserModel.countDocuments({ "subscription.status": "active" }),
+      UserModel.countDocuments({
+        role: { $in: ["admin", "superadmin"] },
+        deletedAt: null,
+      }),
+      AnalysisModel.countDocuments(),
+      UserModel.countDocuments({
+        createdAt: { $gte: thirtyDaysAgo },
+        deletedAt: null,
+      }),
+      AnalysisModel.countDocuments({
+        createdAt: { $gte: thirtyDaysAgo },
+      }),
+    ]);
 
     return res.status(200).json({
       status: "success",
       data: {
-        totalActiveUsers: totalUsers,
+        totalUsers: activeUsers + deletedUsers,
+        totalActiveUsers: activeUsers,
+        proUsers,
+        freeUsers: activeUsers - proUsers,
+        admins,
+        totalResumes,
+        totalAnalyses,
         totalDeletedUsers: deletedUsers,
         pendingDeletionRequests: pendingDeletions,
-        totalResumes,
-        proUsers,
+        newUsersLast30Days,
+        newAnalysesLast30Days,
       },
     });
   } catch (err) {

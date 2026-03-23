@@ -128,7 +128,7 @@ router.get(
   getDetailsAResumesController,
 );
 
-// resume details by id route
+// resume delete by id route
 router.delete(
   "/delete-resume-by-id/:id",
   verifyAuthMiddleware(),
