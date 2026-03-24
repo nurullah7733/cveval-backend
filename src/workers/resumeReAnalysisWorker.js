@@ -269,8 +269,10 @@ reAnalysisWorker.on("failed", async (job, err) => {
       userId,
       action: "resume.reanalysis.failed",
       resource: "Analysis",
-      resourceId: analysisId,
+      resourceId: null,
       result: "failure",
+      severity: "warning",
+      source: "worker",
       metadata: { error: err.message },
     });
 

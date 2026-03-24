@@ -16,6 +16,10 @@ const deletionRequestSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    shortCode: {
+      type: String,
+      required: true,
+    },
     requestedAt: {
       type: Date,
       default: Date.now,

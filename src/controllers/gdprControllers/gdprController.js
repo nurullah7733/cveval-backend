@@ -12,13 +12,15 @@ const {
   sendGdprDeletionCompleteEmail,
 } = require("../../utils/emailService");
 const { clerkClient } = require("@clerk/express");
+const cancelStripeSubscription = require("../../utils/cancelStripeSubscription");
 
 // ─────────────────────────────────────────
 // Right of Access — Data Export
 // ─────────────────────────────────────────
 exports.gdprDataExportController = async (req, res) => {
   try {
-    const userId = req?.user?.userId;
+    const userId = req?.user?.clerkUserId;
+
     const user = await UserModel.findOne({ clerkUserId: userId }).lean();
 
     if (!user) {
@@ -111,7 +113,7 @@ exports.gdprDataExportController = async (req, res) => {
 // ─────────────────────────────────────────
 exports.gdprDeletionRequestController = async (req, res) => {
   try {
-    const userId = req?.user?.userId;
+    const userId = req?.user?.clerkUserId;
 
     // Existing pending request check
     const existing = await DeletionRequestModel.findOne({
@@ -129,11 +131,13 @@ exports.gdprDeletionRequestController = async (req, res) => {
     }
 
     const confirmationCode = crypto.randomBytes(32).toString("hex");
+    const shortCode = crypto.randomInt(100000, 999999).toString();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
     await DeletionRequestModel.create({
       clerkUserId: userId,
       confirmationCode,
+      shortCode,
       expiresAt,
     });
 
@@ -147,6 +151,7 @@ exports.gdprDeletionRequestController = async (req, res) => {
       user?.email,
       user?.firstName,
       confirmationCode,
+      shortCode,
       expiresAt,
     );
 
@@ -169,22 +174,29 @@ exports.gdprDeletionRequestController = async (req, res) => {
 // ─────────────────────────────────────────
 exports.gdprDeletionConfirmController = async (req, res) => {
   try {
-    const { confirmationCode } = req.body;
-    const userId = req?.user?.userId;
+    const { confirmationCode, shortCode } = req.body;
+    const userId = req?.user?.clerkUserId;
 
-    if (!confirmationCode) {
-      return res.status(404).json({
+    if (!confirmationCode && !shortCode) {
+      return res.status(400).json({
         status: "fail",
-        data: "confirmationCode is required",
+        data: "confirmationCode or shortCode is required",
       });
     }
 
-    const deletion = await DeletionRequestModel.findOne({
+    const query = {
       clerkUserId: userId,
-      confirmationCode,
       status: "pending",
       expiresAt: { $gt: new Date() },
-    });
+    };
+
+    if (confirmationCode && confirmationCode.length > 6) {
+      query.confirmationCode = confirmationCode;
+    } else {
+      query.shortCode = shortCode || confirmationCode;
+    }
+
+    const deletion = await DeletionRequestModel.findOne(query);
 
     if (!deletion) {
       return res.status(404).json({
@@ -271,6 +283,9 @@ exports.gdprDeletionConfirmController = async (req, res) => {
       safeDel(`resume:${userId}:*`),
     ]);
 
+    // Cancel Stripe subscription if active
+    const stripeResult = await cancelStripeSubscription(user);
+
     // Clerk delete
     try {
       await clerkClient.users.deleteUser(userId);
@@ -282,7 +297,11 @@ exports.gdprDeletionConfirmController = async (req, res) => {
     await sendGdprDeletionCompleteEmail(user.email, user.firstName);
 
     // ── Audit log
-    await AuditLogger.gdprDeletionExecuted(userId);
+    await AuditLogger.gdprDeletionExecuted(userId, {
+      stripeSubscriptionCanceled: stripeResult.canceled,
+      stripeSubscriptionId: stripeResult.subscriptionId,
+      stripeError: stripeResult.error,
+    });
 
     return res.status(200).json({
       status: "success",

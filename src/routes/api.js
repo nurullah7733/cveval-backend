@@ -214,7 +214,6 @@ router.get(
   getUsersController,
 );
 
-// -------------- Admin related list ------------------------------------------
 router.get(
   "/admin/admins",
   verifyAuthMiddleware(),

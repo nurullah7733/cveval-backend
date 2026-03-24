@@ -1,5 +1,6 @@
 const Stripe = require("stripe");
 const userModel = require("../../models/userModel");
+const AuditLogger = require("../../utils/auditLogger");
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 exports.stripeWebhookController = async (req, res) => {
@@ -56,10 +57,13 @@ exports.stripeWebhookController = async (req, res) => {
         await AuditLogger.log({
           userId,
           action: "stripe.subscription.activated",
-          resource: "User",
-          resourceId: userId,
+          resource: "Payment",
+          resourceId: subscriptionId,
           result: "success",
+          severity: "info",
+          source: "webhook",
           metadata: {
+            customerId,
             subscriptionId,
             plan: subscription.items.data[0].price.id,
             status: subscription.status,

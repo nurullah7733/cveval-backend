@@ -59,10 +59,12 @@ exports.createCheckoutSessionController = async (req, res) => {
     await AuditLogger.log({
       userId,
       action: "stripe.checkout.created",
-      resource: "User",
+      resource: "Payment",
       resourceId: userId,
       result: "success",
-      metadata: { priceId },
+      severity: "info",
+      source: "api",
+      metadata: { priceId, interval },
       req,
     });
 
@@ -95,9 +97,11 @@ exports.createBillingPortalSessionController = async (req, res) => {
     await AuditLogger.log({
       userId,
       action: "stripe.billing.portal.accessed",
-      resource: "User",
+      resource: "Payment",
       resourceId: userId,
       result: "success",
+      severity: "info",
+      source: "api",
       req,
     });
 

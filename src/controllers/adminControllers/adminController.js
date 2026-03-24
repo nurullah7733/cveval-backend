@@ -87,12 +87,16 @@ exports.getAuditLogsController = async (req, res) => {
   let skipRow = (pageNo - 1) * perPage;
 
   try {
-    const { userId, action, result, from, to } = req.query;
+    const { userId, action, result, severity, source, resource, from, to } =
+      req.query;
 
     const filter = {};
     if (userId) filter.userId = userId;
     if (action) filter.action = action;
     if (result) filter.result = result;
+    if (severity) filter.severity = severity;
+    if (source) filter.source = source;
+    if (resource) filter.resource = resource;
     if (from || to) {
       filter.createdAt = {};
       if (from) filter.createdAt.$gte = new Date(from);
@@ -103,6 +107,7 @@ exports.getAuditLogsController = async (req, res) => {
         { userId: { $regex: searchKeyword, $options: "i" } },
         { action: { $regex: searchKeyword, $options: "i" } },
         { result: { $regex: searchKeyword, $options: "i" } },
+        { ipAddress: { $regex: searchKeyword, $options: "i" } },
       ];
     }
 
@@ -264,10 +269,12 @@ exports.getAdminsController = async (req, res) => {
     await AuditLogger.log({
       userId: req.user.userId,
       action: "admin.get.list",
-      resource: "User",
+      resource: "Admin",
       resourceId: null,
       result: "success",
-      metadata: { revokedBy: req.user.userId },
+      severity: "info",
+      source: "admin",
+      metadata: { viewedBy: req.user.userId },
       req,
     });
 
@@ -314,6 +321,14 @@ exports.grantAdminController = async (req, res) => {
       });
     }
 
+    // Already an admin
+    if (existingUser.role === "admin") {
+      return res.status(409).json({
+        status: "fail",
+        data: "User is already an admin",
+      });
+    }
+
     const user = await UserModel.findOneAndUpdate(
       { email, deletedAt: null },
       { $set: { role: "admin" } },
@@ -321,15 +336,13 @@ exports.grantAdminController = async (req, res) => {
     ).lean();
 
     // Audit log for granting admin access
-    await AuditLogger.log({
-      userId: req.user.userId,
-      action: "admin.role.granted",
-      resource: "User",
-      resourceId: email,
-      result: "success",
-      metadata: { grantedBy: req.user.userId, newRole: "admin" },
+    await AuditLogger.adminRoleGranted(
+      req.user.userId,
+      email,
+      existingUser.role,
+      "admin",
       req,
-    });
+    );
 
     return res.status(200).json({
       status: "success",
@@ -378,6 +391,14 @@ exports.revokeAdminController = async (req, res) => {
       });
     }
 
+    // Already a regular user
+    if (targetUser.role === "user") {
+      return res.status(409).json({
+        status: "fail",
+        data: "User is not an admin",
+      });
+    }
+
     const user = await UserModel.findOneAndUpdate(
       { clerkUserId: clerkUserId },
       { $set: { role: "user" } },
@@ -389,15 +410,12 @@ exports.revokeAdminController = async (req, res) => {
     }
 
     // Log the admin role revocation action
-    await AuditLogger.log({
-      userId: req.user.userId,
-      action: "admin.role.revoked",
-      resource: "User",
-      resourceId: clerkUserId,
-      result: "success",
-      metadata: { revokedBy: req.user.userId },
+    await AuditLogger.adminRoleRevoked(
+      req.user.userId,
+      clerkUserId,
+      targetUser.role,
       req,
-    });
+    );
 
     return res.status(200).json({
       status: "success",

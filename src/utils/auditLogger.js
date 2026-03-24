@@ -8,6 +8,9 @@ const AuditLogger = {
     resource,
     resourceId,
     result,
+    severity,
+    source,
+    correlationId,
     metadata,
     req,
   }) => {
@@ -18,13 +21,16 @@ const AuditLogger = {
         resource,
         resourceId: resourceId?.toString() || null,
         result,
+        severity: severity || "info",
+        source: source || "api",
+        correlationId: correlationId || null,
         metadata: metadata || {},
         ipAddress: req?.ip || null,
         userAgent: req?.headers?.["user-agent"] || null,
       });
     } catch (err) {
       // Silent fail
-      console.error("❌ AuditLogger error:", err.message);
+      console.error("AuditLogger error:", err.message);
     }
   },
 
@@ -36,6 +42,8 @@ const AuditLogger = {
       resource: "Resume",
       resourceId: resumeId,
       result: "pending",
+      severity: "info",
+      source: "api",
       req,
     }),
 
@@ -46,6 +54,8 @@ const AuditLogger = {
       resource: "Analysis",
       resourceId: analysisId,
       result: "success",
+      severity: "info",
+      source: "worker",
       metadata,
     }),
 
@@ -56,6 +66,8 @@ const AuditLogger = {
       resource: "Resume",
       resourceId: resumeId,
       result: "failure",
+      severity: "warning",
+      source: "worker",
       metadata: { error },
     }),
 
@@ -66,6 +78,8 @@ const AuditLogger = {
       resource: "Analysis",
       resourceId: analysisId,
       result: "success",
+      severity: "info",
+      source: "worker",
       metadata,
     }),
 
@@ -76,6 +90,8 @@ const AuditLogger = {
       resource: "Resume",
       resourceId: resumeId,
       result: "success",
+      severity: "info",
+      source: "api",
       metadata,
     }),
 
@@ -86,6 +102,8 @@ const AuditLogger = {
       resource: "User",
       resourceId: userId,
       result: "success",
+      severity: "info",
+      source: "api",
       req,
     }),
 
@@ -96,6 +114,8 @@ const AuditLogger = {
       resource: "GDPR",
       resourceId: userId,
       result: "success",
+      severity: "info",
+      source: "api",
       req,
     }),
 
@@ -106,17 +126,48 @@ const AuditLogger = {
       resource: "GDPR",
       resourceId: userId,
       result: "pending",
+      severity: "critical",
+      source: "api",
       req,
     }),
 
-  gdprDeletionExecuted: (userId) =>
+  gdprDeletionExecuted: (userId, metadata = {}) =>
     AuditLogger.log({
       userId,
       action: "gdpr.deletion.executed",
       resource: "GDPR",
       resourceId: userId,
       result: "success",
-      metadata: { reason: "User requested" },
+      severity: "critical",
+      source: "api",
+      metadata: { reason: "User requested", ...metadata },
+    }),
+
+  // Admin shortcuts
+  adminRoleGranted: (adminUserId, targetEmail, oldRole, newRole, req) =>
+    AuditLogger.log({
+      userId: adminUserId,
+      action: "admin.role.granted",
+      resource: "Admin",
+      resourceId: targetEmail,
+      result: "success",
+      severity: "critical",
+      source: "admin",
+      metadata: { grantedBy: adminUserId, oldRole, newRole },
+      req,
+    }),
+
+  adminRoleRevoked: (adminUserId, targetUserId, oldRole, req) =>
+    AuditLogger.log({
+      userId: adminUserId,
+      action: "admin.role.revoked",
+      resource: "Admin",
+      resourceId: targetUserId,
+      result: "success",
+      severity: "critical",
+      source: "admin",
+      metadata: { revokedBy: adminUserId, oldRole, newRole: "user" },
+      req,
     }),
 };
 

@@ -185,6 +185,8 @@ exports.resumeReAnalysisController = async (req, res) => {
       resource: "Analysis",
       resourceId: analysisId,
       result: "pending",
+      severity: "info",
+      source: "api",
       req,
     });
 

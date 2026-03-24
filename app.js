@@ -3,8 +3,6 @@ require("dotenv").config();
 require("dotenv").config({ path: ".env.development" }); // for development env
 
 require("./src/utils/redis"); // Redis connection
-require("./src/workers/resumeAnalysisWorker");
-require("./src/workers/resumeReAnalysisWorker");
 
 const app = new express();
 const router = require("./src/routes/api");
@@ -96,6 +94,10 @@ async function connectDB() {
   try {
     await mongoose.connect(URI, OPTION);
     console.log("✅ Database Connection Success");
+
+    // Workers load after DB connection is ready
+    require("./src/workers/resumeAnalysisWorker");
+    require("./src/workers/resumeReAnalysisWorker");
   } catch (e) {
     console.error("❌ Database Connection Error:", e);
   }

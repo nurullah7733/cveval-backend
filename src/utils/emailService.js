@@ -246,6 +246,7 @@ const sendGdprConfirmationEmail = async (
   userEmail,
   userName,
   confirmationCode,
+  shortCode,
   expiresAt,
 ) => {
   if (!userEmail) return;
@@ -276,6 +277,12 @@ const sendGdprConfirmationEmail = async (
                    style="display: inline-block; background: #DC2626; color: white; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 16px; font-weight: bold; margin: 24px 0;">
                   Löschung bestätigen →
                 </a>
+                <p style="color: #6B7280; font-size: 13px; margin-top: 16px;">
+                  Oder geben Sie diesen Bestätigungscode manuell ein:
+                </p>
+                <div style="background: #F3F4F6; border: 1px solid #E5E7EB; border-radius: 8px; padding: 16px; text-align: center; margin-bottom: 24px;">
+                  <span style="font-family: monospace; font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #111827;">${shortCode}</span>
+                </div>
                 <p style="color: #9CA3AF; font-size: 13px;">
                   Dieser Link läuft ab am ${new Date(expiresAt).toLocaleDateString("de-DE")}.<br>
                   Wenn Sie dies nicht angefordert haben, ignorieren Sie diese E-Mail — Ihr Konto ist sicher.

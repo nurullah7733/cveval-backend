@@ -405,11 +405,13 @@ exports.exportResumePdfController = async (req, res) => {
     });
 
     await AuditLogger.log({
-      userId,
+      userId: req?.user?.userId,
       action: "resume.exported.pdf",
       resource: "Analysis",
       resourceId: analysisId,
       result: "success",
+      severity: "info",
+      source: "api",
       req,
     });
   } catch (err) {
