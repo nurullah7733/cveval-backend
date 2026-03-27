@@ -14,31 +14,31 @@ const numOrNull = z.preprocess(
 // ---- leaf schemas ----
 const ScoresZ = z
   .object({
-    overall: z.number().int().min(0).max(100),
+    overall: z.number().int().min(0).max(100).nullable().default(0),
   })
   .passthrough();
 
 const BreakdownZ = z
   .object({
-    structure: z.number().int().min(0).max(100),
-    language: z.number().int().min(0).max(100),
-    keywords: z.number().int().min(0).max(100),
-    experience: z.number().int().min(0).max(100),
+    structure: z.number().int().min(0).max(100).nullable().default(0),
+    language: z.number().int().min(0).max(100).nullable().default(0),
+    keywords: z.number().int().min(0).max(100).nullable().default(0),
+    experience: z.number().int().min(0).max(100).nullable().default(0),
   })
   .passthrough();
 
 const JobFitZ = z
   .object({
-    score: z.number().int().min(0).max(100),
-    keywordMatch: z.number().int().min(0).max(100),
-    skillsAlignment: z.number().int().min(0).max(100),
+    score: z.number().int().min(0).max(100).nullable().default(0),
+    keywordMatch: z.number().int().min(0).max(100).nullable().default(0),
+    skillsAlignment: z.number().int().min(0).max(100).nullable().default(0),
     benchmark: stringOrNull,
   })
   .passthrough();
 
 const InterviewZ = z
   .object({
-    probability: z.number().int().min(0).max(100),
+    probability: z.number().int().min(0).max(100).nullable().default(0),
     rationale: stringOrNull,
     benchmark: stringOrNull,
     confidence: z.number().min(0).max(1).nullable().default(null).optional(),
@@ -71,20 +71,23 @@ const SalaryRangeZ = z
 
 const SuggestionZ = z
   .object({
-    text: z.string(),
-    targetSection: z.enum([
-      "summary",
-      "experience",
-      "education",
-      "projects",
-      "skills",
-      "general",
-      "certifications",
-      "awards",
-      "additional",
-      "volunteer",
-    ]),
-    priority: z.number().int().min(1).max(3),
+    text: z.string().nullable().optional(),
+    targetSection: z
+      .enum([
+        "summary",
+        "experience",
+        "education",
+        "projects",
+        "skills",
+        "general",
+        "certifications",
+        "awards",
+        "additional",
+        "volunteer",
+      ])
+      .nullable()
+      .optional(),
+    priority: z.number().int().min(1).max(3).nullable().default(0),
   })
   .passthrough();
 
@@ -108,7 +111,7 @@ const CareerPathZ = z
 
 const TrendsZ = z
   .object({
-    direction: z.enum(["up", "down", "flat", "unknown"]),
+    direction: z.enum(["up", "down", "flat", "unknown"]).nullable().optional(),
     note: stringOrNull,
     monthlyGrowth: stringOrNull,
   })
@@ -117,7 +120,7 @@ const TrendsZ = z
 const MarketInsightsZ = z
   .object({
     regionalDemand: z.string().optional(),
-    competitionLevel: z.enum(["High", "Medium", "Low"]),
+    competitionLevel: z.enum(["High", "Medium", "Low"]).nullable().optional(),
     optimalTiming: stringOrNull,
     demandDrivers: z.array(z.string()).default([]),
   })
@@ -293,7 +296,7 @@ const ImprovementsExperienceItemZ = z
     beforeBullets: z.array(z.string()).default([]),
     afterBullets: z.array(z.string()).default([]),
     metricsAdded: z.array(z.string()).default([]),
-    impactScore: z.number().min(0).max(100),
+    impactScore: z.number().min(0).max(100).nullable().default(0),
     afterTitle: stringOrNull,
     afterCompany: stringOrNull,
     afterPeriod: stringOrNull,
@@ -339,7 +342,7 @@ const ImprovementsAwardItemZ = z
 
 const ImprovementsOpZ = z
   .object({
-    op: z.enum(["add", "replace", "remove"]),
+    op: z.enum(["add", "replace", "remove"]).nullable().optional(),
     path: z.string().optional(),
     value: z.any().optional(),
   })
@@ -347,17 +350,19 @@ const ImprovementsOpZ = z
 
 const ImprovementsZ = z
   .object({
-    sectionsOrder: z.array(
-      z.enum([
-        "summary",
-        "experience",
-        "skills",
-        "projects",
-        "education",
-        "certifications",
-        "awards",
-      ]),
-    ),
+    sectionsOrder: z
+      .array(
+        z.enum([
+          "summary",
+          "experience",
+          "skills",
+          "projects",
+          "education",
+          "certifications",
+          "awards",
+        ]),
+      )
+      .default([]),
     summary: z
       .object({
         before: stringOrNull,
@@ -365,9 +370,11 @@ const ImprovementsZ = z
         why: stringOrNull,
         keywordsAdded: z.array(z.string()).default([]),
       })
-      .passthrough(),
+      .passthrough()
+      .nullable()
+      .optional(),
     experience: z.array(ImprovementsExperienceItemZ).default([]),
-    skills: ImprovementsSkillsZ,
+    skills: ImprovementsSkillsZ.nullable().optional(),
     projects: z.array(ImprovementsProjectItemZ).default([]),
     education: z.array(ImprovementsEducationItemZ).default([]),
     certifications: z.array(ImprovementsCertItemZ).default([]),
@@ -389,31 +396,41 @@ const ManagerViewZ = z
 // ---- premium insights ----
 const PremiumInsightsZ = z
   .object({
-    atsCoverage: z.object({
-      exactPct: z.number().min(0).max(100).default(0),
-      partialPct: z.number().min(0).max(100).default(0),
-      stemPct: z.number().min(0).max(100).default(0),
-      missing: z.array(
-        z
-          .object({ term: z.string(), weight: z.number().min(0).max(1) })
-          .passthrough(),
-      ),
-      top3Actions: z.array(z.string()).min(1).max(3).default([]),
-    }),
-    skillGaps: z.array(
-      z.object({
-        skill: z.string().optional(),
-        severity: z.number().min(0).max(100).default(0),
-      }),
-    ),
-    impact: z.array(
-      z.object({
-        section: z.string().optional(),
-        score: z.number().min(0).max(100).default(0),
-        evidence: z.string().optional(),
-      }),
-    ),
-    compPercentile: z.number().min(0).max(100).optional(),
+    atsCoverage: z
+      .object({
+        exactPct: z.number().min(0).max(100).default(0),
+        partialPct: z.number().min(0).max(100).default(0),
+        stemPct: z.number().min(0).max(100).default(0),
+        missing: z.array(
+          z
+            .object({
+              term: z.string().nullable().optional(),
+              weight: z.number().min(0).max(1).nullable().default(0),
+            })
+            .passthrough(),
+        ),
+        top3Actions: z.array(z.string()).min(1).max(3).default([]),
+      })
+      .nullable()
+      .optional(),
+    skillGaps: z
+      .array(
+        z.object({
+          skill: z.string().optional(),
+          severity: z.number().min(0).max(100).default(0),
+        }),
+      )
+      .default([]),
+    impact: z
+      .array(
+        z.object({
+          section: z.string().optional(),
+          score: z.number().min(0).max(100).default(0),
+          evidence: z.string().optional(),
+        }),
+      )
+      .default([]),
+    compPercentile: z.number().min(0).max(100).nullable().optional(),
     salaryPercentiles: z
       .object({
         p25: z.number().default(0),
@@ -421,13 +438,17 @@ const PremiumInsightsZ = z
         p75: z.number().default(0),
         currency: z.string().optional(),
       })
+      .nullable()
       .optional(),
-    trendDrilldown: z.object({
-      sparkline: z.array(z.number()).min(12).max(12).default([]),
-      risingSkills: z.array(z.string()).default([]),
-    }),
-    certsAndCourses: z.array(z.string().default([])),
-    recruiterPitch: z.array(z.string().default([])),
+    trendDrilldown: z
+      .object({
+        sparkline: z.array(z.number()).min(12).max(12).default([]),
+        risingSkills: z.array(z.string()).default([]),
+      })
+      .nullable()
+      .optional(),
+    certsAndCourses: z.array(z.string()).default([]),
+    recruiterPitch: z.array(z.string()).default([]),
     shortlist: z
       .array(
         z.object({

@@ -14,36 +14,34 @@ const NumOrNull = { type: Number, default: null };
 // --- leaf schemas ---
 const ScoresSchema = new Schema(
   {
-    overall: { type: Number, min: 0, max: 100, required: true, default: 0 },
+    overall: { type: Number, min: 0, max: 100, default: 0 },
   },
   { _id: false },
 );
 
 const BreakdownSchema = new Schema(
   {
-    structure: { type: Number, min: 0, max: 100, required: true, default: 0 },
-    language: { type: Number, min: 0, max: 100, required: true, default: 0 },
-    keywords: { type: Number, min: 0, max: 100, required: true, default: 0 },
-    experience: { type: Number, min: 0, max: 100, required: true, default: 0 },
+    structure: { type: Number, min: 0, max: 100, default: 0 },
+    language: { type: Number, min: 0, max: 100, default: 0 },
+    keywords: { type: Number, min: 0, max: 100, default: 0 },
+    experience: { type: Number, min: 0, max: 100, default: 0 },
   },
   { _id: false },
 );
 
 const JobFitSchema = new Schema(
   {
-    score: { type: Number, min: 0, max: 100, required: true, default: 0 },
+    score: { type: Number, min: 0, max: 100, default: 0 },
     keywordMatch: {
       type: Number,
       min: 0,
       max: 100,
-      required: true,
       default: 0,
     },
     skillsAlignment: {
       type: Number,
       min: 0,
       max: 100,
-      required: true,
       default: 0,
     },
     benchmark: StringOrNull,
@@ -53,7 +51,7 @@ const JobFitSchema = new Schema(
 
 const InterviewSchema = new Schema(
   {
-    probability: { type: Number, min: 0, max: 100, required: true, default: 0 },
+    probability: { type: Number, min: 0, max: 100, default: 0 },
     rationale: StringOrNull,
     benchmark: StringOrNull,
     confidence: { type: Number, min: 0, max: 1, default: null },
@@ -102,10 +100,12 @@ const SuggestionSchema = new Schema(
         "general",
         "certifications",
         "awards",
+        "additional",
+        "volunteer",
+        null,
       ],
-      required: true,
     },
-    priority: { type: Number, min: 1, max: 3, required: true, default: 1 },
+    priority: { type: Number, min: 1, max: 3, default: 1 },
   },
   { _id: false },
 );
@@ -138,7 +138,6 @@ const TrendsSchema = new Schema(
     direction: {
       type: String,
       enum: ["up", "down", "flat", "unknown"],
-      required: true,
       default: "up",
     },
     note: StringOrNull,
@@ -153,7 +152,6 @@ const MarketInsightsSchema = new Schema(
     competitionLevel: {
       type: String,
       enum: ["High", "Medium", "Low"],
-      required: true,
       default: "High",
     },
     optimalTiming: StringOrNull,
@@ -322,27 +320,18 @@ const ResumeSectionsSchema = new Schema(
 const ATSMissingItemSchema = new Schema(
   {
     term: { type: String, required: false, default: null },
-    weight: { type: Number, min: 0, max: 1, required: true, default: 0 },
+    weight: { type: Number, min: 0, max: 1, default: 0 },
   },
   { _id: false },
 );
 
 const ATSCoverageSchema = new Schema(
   {
-    exactPct: { type: Number, min: 0, max: 100, required: true, default: 0 },
-    partialPct: { type: Number, min: 0, max: 100, required: true, default: 0 },
-    stemPct: { type: Number, min: 0, max: 100, required: true, default: 0 },
+    exactPct: { type: Number, min: 0, max: 100, default: 0 },
+    partialPct: { type: Number, min: 0, max: 100, default: 0 },
+    stemPct: { type: Number, min: 0, max: 100, default: 0 },
     missing: { type: [ATSMissingItemSchema], default: [] },
-    top3Actions: {
-      type: [String],
-      validate: {
-        validator: (arr) =>
-          Array.isArray(arr) && arr.length >= 1 && arr.length <= 3,
-        message: "top3Actions must have 1–3 items",
-      },
-      required: true,
-      default: [],
-    },
+    top3Actions: { type: [String], default: [] },
   },
   { _id: false },
 );
@@ -350,7 +339,7 @@ const ATSCoverageSchema = new Schema(
 const SkillGapSchema = new Schema(
   {
     skill: { type: String, required: false, default: null },
-    severity: { type: Number, min: 0, max: 100, required: true, default: 0 },
+    severity: { type: Number, min: 0, max: 100, default: 0 },
   },
   { _id: false },
 );
@@ -366,10 +355,10 @@ const ImpactItemSchema = new Schema(
 
 const SalaryPercentilesSchema = new Schema(
   {
-    p25: { type: Number, required: true, default: 0 },
-    p50: { type: Number, required: true, default: 0 },
-    p75: { type: Number, required: true, default: 0 },
-    currency: { type: String, required: false, default: null },
+    p25: { type: Number, default: 0 },
+    p50: { type: Number, default: 0 },
+    p75: { type: Number, default: 0 },
+    currency: { type: String, default: null },
   },
   { _id: false },
 );
@@ -431,7 +420,7 @@ const ImprovementsExperienceItemSchema = new Schema(
     afterTitle: StringOrNull,
     afterCompany: StringOrNull,
     afterPeriod: StringOrNull,
-    afterBullets: { type: [String], required: true, default: [] },
+    afterBullets: { type: [String], default: [] },
   },
   { _id: false },
 );
@@ -523,7 +512,6 @@ const ImprovementsSchema = new Schema(
         "certifications",
         "awards",
       ],
-      required: true,
       default: [],
     },
     summary: {
