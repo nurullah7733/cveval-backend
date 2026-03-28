@@ -245,10 +245,13 @@ const worker = new Worker(
     } finally {
       session.endSession();
       try {
-        if (tmpPath) await fs.promises.unlink(tmpPath);
-        tmpPath = null;
+        const isLastAttempt = job.attemptsMade >= (job.opts?.attempts || 3) - 1;
+        if (tmpPath && (job.data._cachedFileUrl || isLastAttempt)) {
+          await fs.promises.unlink(tmpPath);
+          tmpPath = null;
+        }
       } catch (err) {
-        // console.error("Error cleaning up temp file:", err);
+        console.error("Error cleaning up temp file:", err);
       }
     }
   },
