@@ -40,6 +40,7 @@ const worker = new Worker(
 
     const session = await mongoose.startSession();
     let transactionStarted = false;
+    let s3UploadDone = false;
 
     try {
       await job.updateProgress({
@@ -60,11 +61,14 @@ const worker = new Worker(
 
       if (cachedUrl) {
         uploadResult = { Location: cachedUrl };
+        s3UploadDone = true;
       } else {
         try {
           await fs.promises.access(tmpPath);
-        } catch {
-          throw new Error(`Temp file missing on retry: ${tmpPath}`);
+        } catch (accessErr) {
+          throw new Error(
+            `Temp file not accessible: ${tmpPath} (${accessErr.code || accessErr.message})`,
+          );
         }
 
         uploadResult = await uploadFileToS3(
@@ -82,6 +86,7 @@ const worker = new Worker(
           ...job.data,
           _cachedFileUrl: uploadResult?.Location,
         });
+        s3UploadDone = true;
       }
 
       await job.updateProgress({
@@ -116,6 +121,15 @@ const worker = new Worker(
       });
 
       const cleanJson = safeJson(text);
+
+      // Fallback: LLM miss করলে job.data (user input) থেকে inject
+      if (!cleanJson.actor) cleanJson.actor = actor;
+      if (!cleanJson.persona) cleanJson.persona = persona;
+      if (!cleanJson.region) cleanJson.region = region;
+      if (!cleanJson.industry) cleanJson.industry = industry;
+      if (!cleanJson.jdText) cleanJson.jdText = jdText;
+      if (cleanJson.desiredSalary == null)
+        cleanJson.desiredSalary = desiredSalary;
 
       const parsed = analysisZ.parse(cleanJson);
 
@@ -245,8 +259,12 @@ const worker = new Worker(
     } finally {
       session.endSession();
       try {
-        const isLastAttempt = job.attemptsMade >= (job.opts?.attempts || 3) - 1;
-        if (tmpPath && (job.data._cachedFileUrl || isLastAttempt)) {
+        // Only delete temp file when we are certain it's no longer needed:
+        // 1. s3UploadDone — file is safely in S3, retries use _cachedFileUrl
+        // 2. Last attempt — no more retries, clean up regardless
+        const maxAttempts = job.opts?.attempts ?? 3;
+        const isLastAttempt = job.attemptsMade >= maxAttempts - 1;
+        if (tmpPath && (s3UploadDone || isLastAttempt)) {
           await fs.promises.unlink(tmpPath);
           tmpPath = null;
         }

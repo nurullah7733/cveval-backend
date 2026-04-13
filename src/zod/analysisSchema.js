@@ -401,15 +401,17 @@ const PremiumInsightsZ = z
         exactPct: z.number().min(0).max(100).default(0),
         partialPct: z.number().min(0).max(100).default(0),
         stemPct: z.number().min(0).max(100).default(0),
-        missing: z.array(
-          z
-            .object({
-              term: z.string().nullable().optional(),
-              weight: z.number().min(0).max(1).nullable().default(0),
-            })
-            .passthrough(),
-        ),
-        top3Actions: z.array(z.string()).min(1).max(3).default([]),
+        missing: z
+          .array(
+            z
+              .object({
+                term: z.string().nullable().optional(),
+                weight: z.number().min(0).max(1).nullable().default(0),
+              })
+              .passthrough(),
+          )
+          .default([]),
+        top3Actions: z.array(z.string()).max(3).default([]),
       })
       .nullable()
       .optional(),
@@ -442,7 +444,7 @@ const PremiumInsightsZ = z
       .optional(),
     trendDrilldown: z
       .object({
-        sparkline: z.array(z.number()).min(12).max(12).default([]),
+        sparkline: z.array(z.number()).max(12).default([]),
         risingSkills: z.array(z.string()).default([]),
       })
       .nullable()
@@ -496,7 +498,17 @@ const analysisZ_sanitized = z.preprocess((val) => {
   if (val && typeof val === "object" && !Array.isArray(val)) {
     const { inputs, ...rest } = val;
     return {
-      premiumInsights: { atsCoverage: {}, skillGaps: [], impact: [] },
+      premiumInsights: {
+        atsCoverage: {
+          exactPct: 0,
+          partialPct: 0,
+          stemPct: 0,
+          missing: [],
+          top3Actions: [],
+        },
+        skillGaps: [],
+        impact: [],
+      },
       improvements: {},
       managerView: null,
       suggestions: [],

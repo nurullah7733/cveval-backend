@@ -4,8 +4,8 @@ const fs = require("fs");
 const crypto = require("crypto");
 const multer = require("multer");
 
-// portable tmp dir (Linux/Windows/macOS all good)
-const TMP_DIR = os.tmpdir();
+// persistent tmp dir inside project (OS temp can auto-clean)
+const TMP_DIR = path.join(__dirname, "../../uploads/tmp");
 
 // simple filename slug
 function safeBase(name) {
@@ -27,7 +27,7 @@ const storage = multer.diskStorage({
     cb(null, TMP_DIR);
   },
   filename: function (_req, file, cb) {
-    const ext = path.extname(file.originalname) || ".pdf" || ".docx" || ".txt";
+    const ext = path.extname(file.originalname) || ".bin";
     const name = safeBase(file.originalname);
     const rand = crypto.randomBytes(4).toString("hex");
     cb(null, `${name}-${Date.now()}-${rand}${ext}`);
@@ -39,14 +39,20 @@ const multerFilter = (req, file, cb) => {
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // DOCX
     "text/plain", // TXT
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/gif",
+    "image/bmp",
+    "image/tiff",
   ];
-  const allowedExts = /\.(pdf|docx|txt)$/i;
+  const allowedExts = /\.(pdf|docx|txt|png|jpe?g|webp|gif|bmp|tiff?)$/i;
 
   const okMime = allowedMimes.includes(file.mimetype);
   const okExt = allowedExts.test(file.originalname || "");
   if (okMime && okExt) return cb(null, true);
   cb(
-    new Error("Unsupported file format: only PDF, DOCX, and TXT allowed"),
+    new Error("Unsupported file format: PDF, DOCX, TXT, and images (PNG, JPG, WEBP) allowed"),
     false
   );
 };

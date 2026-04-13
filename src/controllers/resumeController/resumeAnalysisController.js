@@ -1,5 +1,4 @@
-const { extractTextSmart } = require("../../utils/extractText");
-const { verifyFileSignature } = require("../../utils/verifyFileSignature");
+const { extractTextViaService } = require("../../apiClients/extractionService");
 const { redis, safeGet, safeSet, safeDel } = require("../../utils/redis");
 const analysisQueue = require("../../infrastructure/queue/analysisQueue");
 
@@ -18,6 +17,7 @@ const {
 } = require("../../utils/resumeAnalysisComparison");
 const reAnalysisQueue = require("../../infrastructure/queue/reAnalysisQueue");
 const AuditLogger = require("../../utils/auditLogger");
+const { extractTextSmart } = require("../../utils/extractText");
 
 // Analysis Controller
 exports.resumeAnalysisController = async (req, res) => {
@@ -30,29 +30,23 @@ exports.resumeAnalysisController = async (req, res) => {
     const userId = req?.user?.userId;
 
     if (!req.file) {
-      return res
-        .status(400)
-        .json({ status: "fail", data: 'Attach "file" (PDF or DOCX).' });
+      return res.status(400).json({
+        status: "fail",
+        data: 'Attach "file" (PDF, DOCX, TXT, or image).',
+      });
     }
 
     tmpPath = req.file.path;
 
-    // File type verify
-    const fileType = await verifyFileSignature(tmpPath);
-    if (fileType === "UNKNOWN") {
-      return res.status(422).json({
-        status: "fail",
-        data: "File is not a valid PDF, DOCX, or TXT.",
-      });
-    }
-
-    // Text extract
     const rawText = await extractTextSmart(tmpPath);
+    // Text extract via Python extraction service
+    // const rawText = await extractTextViaService(tmpPath);
+
     if (!rawText || rawText.trim().length < 30) {
       return res.status(422).json({
         status: "fail",
-        data: "PDF seems scanned or empty.",
-        fix: "Try OCR or upload a text-based PDF.",
+        data: "File seems scanned or empty.",
+        fix: "Try OCR or upload a text-based file.",
       });
     }
 
@@ -442,14 +436,17 @@ exports.getDetailedComparisonController = async (req, res) => {
 // get all resumes with search and pagination
 exports.getAllResumesController = async (req, res) => {
   const userId = req?.user?.userId;
-  const searchKeyword = req.params.searchKeyword;
-  const cacheKey = `resumes:${userId}:${searchKeyword}`;
+  const { pageNo, perPage, searchKeyword } = req.params;
+  const cacheKey = `resumes:${userId}:${pageNo}:${perPage}:${searchKeyword}`;
 
   let searchRgx = { $regex: req.params.searchKeyword, $options: "i" };
   let searchArray = [
     { originalFilename: searchRgx },
     { "resumeSections.personalInfo.fullName": searchRgx },
     { "resumeSections.personalInfo.emails": searchRgx },
+    { "target.actor": searchRgx },
+    { "target.region": searchRgx },
+    { "target.persona": searchRgx },
   ];
   try {
     // Step 1: Cache check
