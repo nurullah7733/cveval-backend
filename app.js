@@ -32,7 +32,7 @@ app.post(
 // Security Middleware Implement
 app.use(
   cors({
-    origin: ["https://v2.q.lebenslaufkostenlos.de/", process.env.FRONTEND_URL],
+    origin: ["https://v2.q.lebenslaufkostenlos.de", process.env.FRONTEND_URL],
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
