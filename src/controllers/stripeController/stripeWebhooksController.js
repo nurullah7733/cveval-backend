@@ -42,7 +42,7 @@ exports.stripeWebhookController = async (req, res) => {
 
         // Update subscription in your database
         await userModel.findOneAndUpdate(
-          { clerkUserId: userId },
+          { keycloakUserId: userId },
           {
             subscription: {
               stripeSubscriptionId: subscriptionId,

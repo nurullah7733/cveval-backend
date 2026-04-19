@@ -4,7 +4,9 @@ const analysisQueue = require("../../infrastructure/queue/analysisQueue");
 
 const mongoose = require("mongoose");
 
-const { s3, deleteFileFromS3 } = require("../../utils/s3");
+const fs = require("fs");
+const { s3, deleteFileFromS3, uploadFileToS3 } = require("../../utils/s3");
+const { buildObjectKey } = require("../../utils/buildObjectKeyForPdfName");
 
 const analysisModel = require("../../models/analysisModel");
 const resumeModel = require("../../models/resumeModel");
@@ -39,10 +41,13 @@ exports.resumeAnalysisController = async (req, res) => {
     tmpPath = req.file.path;
 
     const rawText = await extractTextSmart(tmpPath);
-    // Text extract via Python extraction service
-    // const rawText = await extractTextViaService(tmpPath);
+    // const bearerToken = req.headers.authorization?.split(" ")[1];
+    // const rawText = await extractTextViaService(tmpPath, { bearerToken });
+    // console.log("rawText", rawText);
 
     if (!rawText || rawText.trim().length < 30) {
+      // Clean up tmp file on validation failure
+      if (tmpPath) fs.unlink(tmpPath, () => {});
       return res.status(422).json({
         status: "fail",
         data: "File seems scanned or empty.",
@@ -50,9 +55,24 @@ exports.resumeAnalysisController = async (req, res) => {
       });
     }
 
-    // Queue job add — instant return
-    const job = await analysisQueue.add("analyze", {
+    // S3 upload in controller — so worker doesn't need tmpPath
+    const uploadResult = await uploadFileToS3(
+      s3,
       tmpPath,
+      process.env.HETZNER_S3_BUCKET,
+      buildObjectKey({ userId, fileOriginalName: req.file.originalname }),
+      req.file.mimetype,
+      userId,
+      req.file.originalname,
+    );
+
+    // Tmp file delete — S3 upload done, no longer needed
+    fs.unlink(tmpPath, () => {});
+    tmpPath = null;
+
+    // Queue job add — instant return (s3 URL passed, no tmpPath)
+    const job = await analysisQueue.add("analyze", {
+      fileUrl: uploadResult?.Location,
       rawText,
       userId,
       fileInfo: {
@@ -83,6 +103,7 @@ exports.resumeAnalysisController = async (req, res) => {
       },
     });
   } catch (e) {
+    if (tmpPath) fs.unlink(tmpPath, () => {});
     console.error("Queue failed:", e);
     return res.status(400).json({ status: "fail", data: e.message });
   }
@@ -135,7 +156,7 @@ exports.resumeReAnalysisController = async (req, res) => {
     }
 
     // Security Check - User ownership verify
-    if (previousAnalysis?.[0].resumeData?.clerkUserId !== userId) {
+    if (previousAnalysis?.[0].resumeData?.keycloakUserId !== userId) {
       return res.status(400).json({
         status: "fail",
         data: "Unauthorized: You don't own this analysis",
@@ -222,7 +243,7 @@ exports.getAnalysisHistoryController = async (req, res) => {
       {
         $match: {
           _id: new mongoose.Types.ObjectId(resumeId),
-          clerkUserId: userId,
+          keycloakUserId: userId,
         },
       },
       {
@@ -359,7 +380,7 @@ exports.getDetailedComparisonController = async (req, res) => {
     const resume = await resumeModel
       .findOne({
         _id: resumeId,
-        clerkUserId: userId,
+        keycloakUserId: userId,
       })
       .lean();
 
@@ -541,7 +562,7 @@ exports.deleteAResumesController = async (req, res) => {
     const resumeData = await resumeModel
       .find({
         _id: id,
-        clerkUserId: userId,
+        keycloakUserId: userId,
       })
       .lean();
 

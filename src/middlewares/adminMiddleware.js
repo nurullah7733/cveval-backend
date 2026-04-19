@@ -2,25 +2,9 @@ const UserModel = require("../models/userModel");
 
 const adminMiddleware = () => async (req, res, next) => {
   try {
-    if (process.env.BYPASS_AUTH === "true") {
-      req.user = {
-        userId: "test_user_123",
-        clerkUserId: "test_user_123",
-        email: "nurullah7733@gmail.com",
-        name: "Test User",
-        _id: null,
-        subscription: null,
-        isPro: true,
-        userTier: "pro",
-        role: "superadmin",
-      };
-      req.adminRole = "superadmin";
-      return next();
-    }
-
     const userId = req?.user?.userId;
 
-    const user = await UserModel.findOne({ clerkUserId: userId })
+    const user = await UserModel.findOne({ keycloakUserId: userId })
       .select("role")
       .lean();
 

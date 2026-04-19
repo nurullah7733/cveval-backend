@@ -73,6 +73,6 @@ describe("getDetailsByIdOneJoinService()", () => {
     );
     const pipeline = mockAggregate.mock.calls[0][0];
     const match = pipeline[0].$match;
-    expect(match.clerkUserId).toBe("test_user_123");
+    expect(match.keycloakUserId).toBe("test_user_123");
   });
 });

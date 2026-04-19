@@ -8,7 +8,6 @@ const app = new express();
 const router = require("./src/routes/api");
 const bodyParser = require("body-parser");
 const cookieParser = require("cookie-parser");
-const { clerkMiddleware } = require("@clerk/express");
 // Security Middleware bib Import
 const rateLimit = require("express-rate-limit");
 const sanitize = require("mongo-sanitize");
@@ -32,7 +31,12 @@ app.post(
 // Security Middleware Implement
 app.use(
   cors({
-    origin: ["https://v2.q.lebenslaufkostenlos.de", process.env.FRONTEND_URL],
+    origin: [
+      "http://localhost:5173",
+      "http://localhost:3000",
+      "https://v2.q.lebenslaufkostenlos.de",
+      process.env.FRONTEND_URL,
+    ],
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
@@ -62,9 +66,6 @@ app.use(mongoSanitizeMiddleware);
 
 app.use(xss());
 app.use(hpp());
-
-// Clerk Middleware
-app.use(clerkMiddleware());
 
 // request limit
 app.use(express.json({ limit: "15mb" }));

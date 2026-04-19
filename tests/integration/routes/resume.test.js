@@ -104,7 +104,7 @@ describe("Resume Routes", () => {
   beforeEach(async () => {
     testUser = await UserModel.create(
       TestFactories.createUser({
-        clerkUserId: "test_user_123",
+        keycloakUserId: "test_user_123",
         email: "nurullah7733@gmail.com",
         role: "user",
       }),

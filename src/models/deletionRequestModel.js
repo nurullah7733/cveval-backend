@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 
 const deletionRequestSchema = new mongoose.Schema(
   {
-    clerkUserId: {
+    keycloakUserId: {
       type: String,
       required: true,
       index: true,

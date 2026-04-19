@@ -8,7 +8,7 @@ const getDetailsByIdOneJoinService = async (Request, DataModel, joinStage1) => {
     if (mongoose.Types.ObjectId.isValid(id)) {
       let query = {};
       query._id = new mongoose.Types.ObjectId(id);
-      query.clerkUserId = userId;
+      query.keycloakUserId = userId;
 
       let data;
       data = await DataModel.aggregate([{ $match: query }, joinStage1]);

@@ -20,7 +20,7 @@ exports.createCheckoutSessionController = async (req, res) => {
       return res.status(401).json({ status: "unauthorized" });
     }
 
-    const user = await userModel.findOne({ clerkUserId: userId }).lean();
+    const user = await userModel.findOne({ keycloakUserId: userId }).lean();
     if (!user) {
       return res.status(404).json({ status: "fail", data: "User not found" });
     }
@@ -32,7 +32,7 @@ exports.createCheckoutSessionController = async (req, res) => {
         metadata: { userId },
       });
       stripeCustomerId = customer.id;
-      await userModel.updateOne({ clerkUserId: userId }, { stripeCustomerId });
+      await userModel.updateOne({ keycloakUserId: userId }, { stripeCustomerId });
     }
 
     // Fetch price details to determine interval (monthly/yearly)
@@ -79,7 +79,7 @@ exports.createCheckoutSessionController = async (req, res) => {
 exports.createBillingPortalSessionController = async (req, res) => {
   const { userId } = req.user;
   try {
-    const userDb = await userModel.findOne({ clerkUserId: userId }).lean();
+    const userDb = await userModel.findOne({ keycloakUserId: userId }).lean();
     if (!userDb || !userDb.stripeCustomerId) {
       return res
         .status(400)

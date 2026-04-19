@@ -1,6 +1,5 @@
 const { Worker } = require("bullmq");
 const { redis, safeDel } = require("../utils/redis");
-const fs = require("fs");
 const mongoose = require("mongoose");
 
 const { chatGenerate } = require("../LLM/llm");
@@ -10,8 +9,6 @@ const { analysisZ } = require("../zod/analysisSchema");
 const analysisModel = require("../models/analysisModel");
 const resumeModel = require("../models/resumeModel");
 const cleanPdfRawText = require("../utils/cleanPdfRawText");
-const { uploadFileToS3, s3 } = require("../utils/s3");
-const { buildObjectKey } = require("../utils/buildObjectKeyForPdfName");
 const UserModel = require("../models/userModel");
 const {
   sendAnalysisCompleteEmail,
@@ -24,8 +21,8 @@ const { modelMeta } = require("../LLM/llmUtilsFn/modelMeta");
 const worker = new Worker(
   "resume-analysis",
   async (job) => {
-    let {
-      tmpPath,
+    const {
+      fileUrl,
       rawText,
       userId,
       fileInfo,
@@ -40,7 +37,6 @@ const worker = new Worker(
 
     const session = await mongoose.startSession();
     let transactionStarted = false;
-    let s3UploadDone = false;
 
     try {
       await job.updateProgress({
@@ -51,47 +47,8 @@ const worker = new Worker(
       const clnText = rawText ? cleanPdfRawText(rawText) : "";
 
       await job.updateProgress({
-        percent: 20,
-        message: "Extracting text from CV...",
-      });
-
-      // S3 upload: retry URL reuse
-      let uploadResult;
-      const cachedUrl = job.data._cachedFileUrl; // job.data save URL
-
-      if (cachedUrl) {
-        uploadResult = { Location: cachedUrl };
-        s3UploadDone = true;
-      } else {
-        try {
-          await fs.promises.access(tmpPath);
-        } catch (accessErr) {
-          throw new Error(
-            `Temp file not accessible: ${tmpPath} (${accessErr.code || accessErr.message})`,
-          );
-        }
-
-        uploadResult = await uploadFileToS3(
-          s3,
-          tmpPath,
-          process.env.HETZNER_S3_BUCKET,
-          buildObjectKey({ userId, fileOriginalName: fileInfo.originalname }),
-          fileInfo.mimetype,
-          userId,
-          fileInfo.originalname,
-        );
-
-        // URL job.data save  retry
-        await job.updateData({
-          ...job.data,
-          _cachedFileUrl: uploadResult?.Location,
-        });
-        s3UploadDone = true;
-      }
-
-      await job.updateProgress({
         percent: 40,
-        message: "Uploading file to storage...",
+        message: "File uploaded, preparing analysis...",
       });
 
       const messages = buildMessages(
@@ -122,7 +79,7 @@ const worker = new Worker(
 
       const cleanJson = safeJson(text);
 
-      // Fallback: LLM miss করলে job.data (user input) থেকে inject
+      // Fallback: LLM miss job.data (user input) inject
       if (!cleanJson.actor) cleanJson.actor = actor;
       if (!cleanJson.persona) cleanJson.persona = persona;
       if (!cleanJson.region) cleanJson.region = region;
@@ -152,10 +109,10 @@ const worker = new Worker(
       const [savedResume] = await resumeModel.create(
         [
           {
-            clerkUserId: userId,
+            keycloakUserId: userId,
             provider,
             filename: fileInfo.filename,
-            fileUrl: uploadResult?.Location,
+            fileUrl,
             originalFilename: fileInfo.originalname,
             fileType: fileInfo.mimetype,
             size: fileInfo.size,
@@ -225,7 +182,7 @@ const worker = new Worker(
       );
 
       // Send Analysis Complete Email
-      const user = await UserModel.findOne({ clerkUserId: userId })
+      const user = await UserModel.findOne({ keycloakUserId: userId })
         .select("email firstName")
         .lean();
 
@@ -238,10 +195,9 @@ const worker = new Worker(
       return {
         id: savedResume._id,
         analysisId: savedAnalysis._id,
-        fileUrl: uploadResult?.Location,
+        fileUrl,
         name: fileInfo.originalname,
         storedAs: fileInfo.filename,
-        path: tmpPath,
         size: +(fileInfo.size / 1_000_000).toFixed(2),
         provider,
         analysisResult: parsed,
@@ -258,19 +214,6 @@ const worker = new Worker(
       throw err;
     } finally {
       session.endSession();
-      try {
-        // Only delete temp file when we are certain it's no longer needed:
-        // 1. s3UploadDone — file is safely in S3, retries use _cachedFileUrl
-        // 2. Last attempt — no more retries, clean up regardless
-        const maxAttempts = job.opts?.attempts ?? 3;
-        const isLastAttempt = job.attemptsMade >= maxAttempts - 1;
-        if (tmpPath && (s3UploadDone || isLastAttempt)) {
-          await fs.promises.unlink(tmpPath);
-          tmpPath = null;
-        }
-      } catch (err) {
-        console.error("Error cleaning up temp file:", err);
-      }
     }
   },
   {
@@ -291,7 +234,7 @@ worker.on("failed", async (job, err) => {
     // Audit log - Analysis failed
     await AuditLogger.resumeAnalysisFailed(userId, null, err.message);
     // Send Analysis Failed Email
-    const user = await UserModel.findOne({ clerkUserId: userId })
+    const user = await UserModel.findOne({ keycloakUserId: userId })
       .select("email firstName")
       .lean();
 

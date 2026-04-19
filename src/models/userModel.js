@@ -29,7 +29,7 @@ var userSchema = new mongoose.Schema(
       default: "user",
       index: true,
     },
-    clerkUserId: { type: String, index: true, unique: true },
+    keycloakUserId: { type: String, index: true, unique: true, sparse: true },
     imageUrl: { type: String },
     provider: {
       type: String,
@@ -70,7 +70,7 @@ var userSchema = new mongoose.Schema(
   { versionKey: false, timestamps: true },
 );
 
-userSchema.index({ clerkUserId: 1 });
+userSchema.index({ keycloakUserId: 1 });
 userSchema.index({ email: 1 });
 userSchema.index({ "subscription.status": 1 });
 userSchema.index({ createdAt: -1 });

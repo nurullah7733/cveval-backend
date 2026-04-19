@@ -3,38 +3,13 @@ const app = require("../../../app");
 const UserModel = require("../../../src/models/userModel");
 const TestFactories = require("../../fixtures/factories");
 
-jest.mock("@clerk/express", () => ({
-  clerkMiddleware: () => (req, res, next) => next(),
-  getAuth: jest.fn().mockImplementation(() => {
-    // BYPASS_AUTH false to be null return
-    if (process.env.BYPASS_AUTH === "false") {
-      return { userId: null };
-    }
-    return { userId: "test_user_123" };
-  }),
-  clerkClient: {
-    users: {
-      getUser: jest.fn().mockResolvedValue({
-        id: "test_user_123",
-        firstName: "John",
-        lastName: "Doe",
-        emailAddresses: [
-          { id: "email_1", emailAddress: "nurullah7733@gmail.com" },
-        ],
-        primaryEmailAddressId: "email_1",
-      }),
-      deleteUser: jest.fn().mockResolvedValue(true),
-    },
-  },
-}));
-
 describe("GDPR Routes", () => {
   let testUser;
 
   beforeEach(async () => {
     testUser = await UserModel.create(
       TestFactories.createUser({
-        clerkUserId: "test_user_123", // BYPASS_AUTH এর userId
+        keycloakUserId: "test_user_123", // BYPASS_AUTH এর userId
         email: "nurullah7733@gmail.com",
       }),
     );
@@ -100,7 +75,7 @@ describe("GDPR Routes", () => {
     // Get confirmation code from DB
     const DeletionRequest = require("../../../src/models/deletionRequestModel");
     const request_ = await DeletionRequest.findOne({
-      clerkUserId: "test_user_123",
+      keycloakUserId: "test_user_123",
     });
 
     const res = await request(app)

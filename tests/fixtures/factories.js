@@ -3,7 +3,7 @@ const { faker } = require("@faker-js/faker");
 class TestFactories {
   static createUser(overrides = {}) {
     return {
-      clerkUserId: "test_" + faker.string.uuid(),
+      keycloakUserId: "test_" + faker.string.uuid(),
       email: faker.internet.email(),
       firstName: faker.person.firstName(),
       lastName: faker.person.lastName(),
@@ -15,7 +15,7 @@ class TestFactories {
 
   static createResume(userId, overrides = {}) {
     return {
-      clerkUserId: userId,
+      keycloakUserId: userId,
       originalFilename: faker.system.fileName({ extension: "pdf" }),
       filename: faker.system.fileName({ extension: "pdf" }),
       fileUrl: faker.internet.url(),

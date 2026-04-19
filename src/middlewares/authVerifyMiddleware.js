@@ -1,43 +1,88 @@
+const jwt = require("jsonwebtoken");
+const jwksClient = require("jwks-rsa");
 const UserModel = require("../models/userModel");
-const { getAuth, clerkClient } = require("@clerk/express");
+
+const KEYCLOAK_JWKS_URI = process.env.KEYCLOAK_JWKS_URI;
+
+const client = jwksClient({
+  jwksUri: KEYCLOAK_JWKS_URI,
+  cache: true,
+  cacheMaxAge: 600000, // 10 minutes
+});
+
+function getSigningKey(header) {
+  return new Promise((resolve, reject) => {
+    client.getSigningKey(header.kid, (err, key) => {
+      if (err) return reject(err);
+      resolve(key.getPublicKey());
+    });
+  });
+}
+
+function verifyToken(token) {
+  return new Promise((resolve, reject) => {
+    jwt.verify(
+      token,
+      (header, callback) => {
+        getSigningKey(header)
+          .then((key) => callback(null, key))
+          .catch((err) => callback(err));
+      },
+      { algorithms: ["RS256"] },
+      (err, decoded) => {
+        if (err) return reject(err);
+        resolve(decoded);
+      },
+    );
+  });
+}
 
 const verifyAuthMiddleware = () => {
   return async (req, res, next) => {
     try {
-      // Bypass auth for testing if BYPASS_AUTH env variable is set to "true"
+      // Bypass auth for testing
       if (process.env.BYPASS_AUTH === "true") {
         req.user = {
           userId: "test_user_123",
-          clerkUserId: "test_user_123",
+          keycloakUserId: "test_user_123",
           email: "nurullah7733@gmail.com",
           name: "Test User",
           _id: null,
           subscription: null,
           isPro: true,
           userTier: "pro",
-          role: "admin", // add role as admin for testing
+          role: "admin",
         };
         return next();
       }
 
-      const { userId } = getAuth(req);
-      if (!userId) {
+      // Extract Bearer token
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
         return res.status(401).json({ status: "unauthorized" });
       }
 
-      const user = await clerkClient.users.getUser(userId);
+      const token = authHeader.split(" ")[1];
 
-      const primaryEmailId = user.primaryEmailAddressId;
-      const emailObj =
-        user.emailAddresses?.find((e) => e.id === primaryEmailId) ||
-        user.emailAddresses?.[0];
-      const email = emailObj?.emailAddress || null;
+      // Verify JWT with Keycloak JWKS
+      const decoded = await verifyToken(token);
 
-      // Fetch user from your database
-      const dbUser = await UserModel.findOne({ clerkUserId: userId });
+      const keycloakUserId = decoded.uuid || decoded.sub;
+      const email = decoded.email || null;
 
-      if (email) req.headers.email = email;
-      req.headers.userId = userId;
+      if (!keycloakUserId) {
+        return res.status(401).json({ status: "unauthorized" });
+      }
+
+      // Fetch user from MongoDB
+      const dbUser = await UserModel.findOne({ keycloakUserId });
+
+      if (!dbUser) {
+        return res.status(401).json({
+          status: "unauthorized",
+          data: "User not found. Please login first.",
+        });
+      }
 
       // Calculate isPro status
       const now = new Date();
@@ -47,20 +92,36 @@ const verifyAuthMiddleware = () => {
         ) && new Date(dbUser?.subscription?.currentPeriodEnd) > now;
 
       req.user = {
-        userId: userId,
+        userId: keycloakUserId,
         email,
-        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || null,
-        _id: dbUser?._id,
-        subscription: dbUser?.subscription || null,
+        name:
+          decoded.name ||
+          [decoded.given_name, decoded.family_name].filter(Boolean).join(" ") ||
+          null,
+        _id: dbUser._id,
+        subscription: dbUser.subscription || null,
         isPro: isPro,
-        clerkUserId: dbUser?.clerkUserId,
+        keycloakUserId: dbUser.keycloakUserId,
         userTier: isPro ? "pro" : "free",
       };
 
       return next();
     } catch (err) {
-      console.log(err);
-      return res.status(401).json({ status: "unauthorized" });
+      console.log("Auth middleware error:", err.message);
+
+      if (err.name === "TokenExpiredError") {
+        return res.status(401).json({
+          status: "unauthorized",
+          code: "TOKEN_EXPIRED",
+          data: "Access token has expired. Use refresh token to get a new one.",
+        });
+      }
+
+      return res.status(401).json({
+        status: "unauthorized",
+        code: "INVALID_TOKEN",
+        data: "Invalid or missing authentication token.",
+      });
     }
   };
 };

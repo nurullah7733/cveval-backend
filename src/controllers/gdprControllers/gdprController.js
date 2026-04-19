@@ -11,7 +11,6 @@ const {
   sendGdprConfirmationEmail,
   sendGdprDeletionCompleteEmail,
 } = require("../../utils/emailService");
-const { clerkClient } = require("@clerk/express");
 const cancelStripeSubscription = require("../../utils/cancelStripeSubscription");
 
 // ─────────────────────────────────────────
@@ -19,9 +18,9 @@ const cancelStripeSubscription = require("../../utils/cancelStripeSubscription")
 // ─────────────────────────────────────────
 exports.gdprDataExportController = async (req, res) => {
   try {
-    const userId = req?.user?.clerkUserId;
+    const userId = req?.user?.keycloakUserId;
 
-    const user = await UserModel.findOne({ clerkUserId: userId }).lean();
+    const user = await UserModel.findOne({ keycloakUserId: userId }).lean();
 
     if (!user) {
       return res.status(404).json({ status: "fail", data: "User not found" });
@@ -29,7 +28,7 @@ exports.gdprDataExportController = async (req, res) => {
 
     // User, Resumes, AuditLogs
     const [resumes, auditLogs] = await Promise.all([
-      ResumeModel.find({ clerkUserId: userId }).lean(),
+      ResumeModel.find({ keycloakUserId: userId }).lean(),
       AuditLogModel.find({ userId }).sort({ createdAt: -1 }).limit(1000).lean(),
     ]);
 
@@ -113,11 +112,11 @@ exports.gdprDataExportController = async (req, res) => {
 // ─────────────────────────────────────────
 exports.gdprDeletionRequestController = async (req, res) => {
   try {
-    const userId = req?.user?.clerkUserId;
+    const userId = req?.user?.keycloakUserId;
 
     // Existing pending request check
     const existing = await DeletionRequestModel.findOne({
-      clerkUserId: userId,
+      keycloakUserId: userId,
       status: "pending",
       expiresAt: { $gt: new Date() },
     });
@@ -135,14 +134,14 @@ exports.gdprDeletionRequestController = async (req, res) => {
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
     await DeletionRequestModel.create({
-      clerkUserId: userId,
+      keycloakUserId: userId,
       confirmationCode,
       shortCode,
       expiresAt,
     });
 
     // User email
-    const user = await UserModel.findOne({ clerkUserId: userId })
+    const user = await UserModel.findOne({ keycloakUserId: userId })
       .select("email firstName")
       .lean();
 
@@ -175,7 +174,7 @@ exports.gdprDeletionRequestController = async (req, res) => {
 exports.gdprDeletionConfirmController = async (req, res) => {
   try {
     const { confirmationCode, shortCode } = req.body;
-    const userId = req?.user?.clerkUserId;
+    const userId = req?.user?.keycloakUserId;
 
     if (!confirmationCode && !shortCode) {
       return res.status(400).json({
@@ -185,7 +184,7 @@ exports.gdprDeletionConfirmController = async (req, res) => {
     }
 
     const query = {
-      clerkUserId: userId,
+      keycloakUserId: userId,
       status: "pending",
       expiresAt: { $gt: new Date() },
     };
@@ -205,21 +204,21 @@ exports.gdprDeletionConfirmController = async (req, res) => {
       });
     }
 
-    const user = await UserModel.findOne({ clerkUserId: userId }).lean();
+    const user = await UserModel.findOne({ keycloakUserId: userId }).lean();
     if (!user) {
       return res.status(404).json({ status: "fail", data: "User not found" });
     }
 
     // resumeIds
     const resumes = await ResumeModel.find(
-      { clerkUserId: userId },
+      { keycloakUserId: userId },
       { _id: 1 },
     ).lean();
     const resumeIds = resumes.map((r) => r._id);
 
     // ── Resume PII anonymize
     await ResumeModel.updateMany(
-      { clerkUserId: userId },
+      { keycloakUserId: userId },
       {
         $set: {
           "resumeSections.personalInfo.fullName": "[ANONYMIZED]",
@@ -256,7 +255,7 @@ exports.gdprDeletionConfirmController = async (req, res) => {
 
     // User PII anonymize
     await UserModel.updateOne(
-      { clerkUserId: userId },
+      { keycloakUserId: userId },
       {
         $set: {
           email: `[DELETED-${userId}]`,
@@ -286,12 +285,7 @@ exports.gdprDeletionConfirmController = async (req, res) => {
     // Cancel Stripe subscription if active
     const stripeResult = await cancelStripeSubscription(user);
 
-    // Clerk delete
-    try {
-      await clerkClient.users.deleteUser(userId);
-    } catch (clerkErr) {
-      console.error("Clerk user delete failed:", clerkErr.message);
-    }
+    // Keycloak user deletion is managed by the Keycloak admin — no API call needed here
 
     //  Email  send
     await sendGdprDeletionCompleteEmail(user.email, user.firstName);

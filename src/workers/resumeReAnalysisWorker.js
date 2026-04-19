@@ -211,7 +211,7 @@ const reAnalysisWorker = new Worker(
       );
 
       // Send Analysis Complete Email
-      const user = await UserModel.findOne({ clerkUserId: userId })
+      const user = await UserModel.findOne({ keycloakUserId: userId })
         .select("email firstName")
         .lean();
 
@@ -276,7 +276,7 @@ reAnalysisWorker.on("failed", async (job, err) => {
       metadata: { error: err.message },
     });
 
-    const user = await UserModel.findOne({ clerkUserId: userId })
+    const user = await UserModel.findOne({ keycloakUserId: userId })
       .select("email firstName")
       .lean();
 

@@ -7,7 +7,7 @@ describe("Admin Routes", () => {
   // Helper — test_user_123 কে admin/superadmin করা
   async function makeAdmin(role = "admin") {
     await UserModel.findOneAndUpdate(
-      { clerkUserId: "test_user_123" },
+      { keycloakUserId: "test_user_123" },
       { role },
     );
   }
@@ -16,7 +16,7 @@ describe("Admin Routes", () => {
     // Default: normal user
     await UserModel.create(
       TestFactories.createUser({
-        clerkUserId: "test_user_123",
+        keycloakUserId: "test_user_123",
         email: "nurullah7733@gmail.com",
         role: "user",
       }),
@@ -141,7 +141,7 @@ describe("Admin Routes", () => {
     it("POST /api/admin/create-admin → 404 for non-existent user", async () => {
       const res = await request(app)
         .post("/api/admin/create-admin")
-        .send({ targetUserId: "non_existent_user" });
+        .send({ email: "non_existent@example.com" });
       expect(res.status).toBe(404);
     });
 
@@ -149,14 +149,14 @@ describe("Admin Routes", () => {
       // target user বানাই
       await UserModel.create(
         TestFactories.createUser({
-          clerkUserId: "target_user_123",
+          keycloakUserId: "target_user_123",
           email: "target@example.com",
           role: "user",
         }),
       );
       const res = await request(app)
         .post("/api/admin/create-admin")
-        .send({ targetUserId: "target_user_123" });
+        .send({ email: "target@example.com" });
       expect(res.status).toBe(200);
       expect(res.body.status).toBe("success");
     });
@@ -164,14 +164,14 @@ describe("Admin Routes", () => {
     it("POST /api/admin/remove-admin → 400 for self revoke", async () => {
       const res = await request(app)
         .post("/api/admin/remove-admin")
-        .send({ targetUserId: "test_user_123" });
+        .send({ keycloakUserId: "test_user_123" });
       expect(res.status).toBe(400);
     });
 
     it("POST /api/admin/remove-admin → 404 for non-existent user", async () => {
       const res = await request(app)
         .post("/api/admin/remove-admin")
-        .send({ targetUserId: "non_existent_user" });
+        .send({ keycloakUserId: "non_existent_user" });
       expect(res.status).toBe(404);
     });
   });

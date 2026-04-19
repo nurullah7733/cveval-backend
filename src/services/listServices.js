@@ -13,7 +13,7 @@ const listService = async (Request, DataModel, searchArray) => {
       data = await DataModel.aggregate([
         {
           $match: {
-            clerkUserId: userId,
+            keycloakUserId: userId,
           },
         },
         { $match: { $or: searchArray } },
@@ -27,7 +27,7 @@ const listService = async (Request, DataModel, searchArray) => {
       ]);
     } else {
       data = await DataModel.aggregate([
-        { $match: { clerkUserId: userId } },
+        { $match: { keycloakUserId: userId } },
         { $sort: { createdAt: -1 } },
         {
           $facet: {

@@ -8,25 +8,30 @@ const checkUserTierAndFilterData = () => {
     res.json = function (data) {
       // Only filter analysis data for free users
       if (!isPro) {
+        let filtered = false;
+
         if (data?.data?.result?.analysisResult) {
           // job status completed — filter analysisResult
           data.data.result.analysisResult = filterAnalysisDataForFree(
             data.data.result.analysisResult,
           );
+          filtered = true;
         } else if (data?.analysisResult) {
           data.analysisResult = filterAnalysisDataForFree(data.analysisResult);
+          filtered = true;
         } else if (data?.data?.[0]?.analysesData?.[0]) {
-          // history/list response
+          // history/list response (get-resume-details-by-id)
           data.data[0].analysesData[0] = filterAnalysisDataForFree(
             data.data[0].analysesData[0],
           );
+          filtered = true;
+        } else if (data?.data?.scores && data?.data?.breakdown) {
+          // direct analysis object (get-analysis/:analysisId)
+          data.data = filterAnalysisDataForFree(data.data);
+          filtered = true;
         }
 
-        if (
-          data?.data?.result?.analysisResult ||
-          data?.analysisResult ||
-          data?.data?.[0]?.analysesData?.[0]
-        ) {
+        if (filtered) {
           // Add upgrade prompt
           data.upgradeInfo = {
             userTier: "free",

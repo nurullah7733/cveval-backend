@@ -17,7 +17,7 @@ exports.getDeletedUsersController = async (req, res) => {
   try {
     let filter = {};
     if (searchKeyword != "0" && searchKeyword != null) {
-      filter.$or = [{ clerkUserId: { $regex: searchKeyword, $options: "i" } }];
+      filter.$or = [{ keycloakUserId: { $regex: searchKeyword, $options: "i" } }];
     }
     let data = await UserModel.aggregate([
       { $match: { deletedAt: { $ne: null } } },
@@ -52,7 +52,7 @@ exports.getGdprDeletionRequestsController = async (req, res) => {
   try {
     let filter = {};
     if (searchKeyword != "0" && searchKeyword != null) {
-      filter.$or = [{ clerkUserId: { $regex: searchKeyword, $options: "i" } }];
+      filter.$or = [{ keycloakUserId: { $regex: searchKeyword, $options: "i" } }];
     }
 
     const requestsData = await DeletionRequest.aggregate([
@@ -207,7 +207,7 @@ exports.getUsersController = async (req, res) => {
     // search by email or name
     if (search != "0" && search != null) {
       filter.$or = [
-        { clerkUserId: { $regex: search, $options: "i" } },
+        { keycloakUserId: { $regex: search, $options: "i" } },
         { email: { $regex: search, $options: "i" } },
         { firstName: { $regex: search, $options: "i" } },
         { lastName: { $regex: search, $options: "i" } },
@@ -219,7 +219,7 @@ exports.getUsersController = async (req, res) => {
       { $sort: { createdAt: -1 } },
       {
         $project: {
-          clerkUserId: 1,
+          keycloakUserId: 1,
           email: 1,
           firstName: 1,
           lastName: 1,
@@ -262,7 +262,7 @@ exports.getAdminsController = async (req, res) => {
       role: { $in: ["admin", "superadmin"] },
     })
       .sort({ createdAt: -1 })
-      .select("clerkUserId email firstName lastName role createdAt")
+      .select("keycloakUserId email firstName lastName role createdAt")
       .lean();
 
     // Audit log for viewing admin list
@@ -363,10 +363,10 @@ exports.revokeAdminController = async (req, res) => {
       });
     }
 
-    const { clerkUserId } = req.body;
+    const { keycloakUserId } = req.body;
 
     // can't remove myself
-    if (clerkUserId === req.user.clerkUserId) {
+    if (keycloakUserId === req.user.keycloakUserId) {
       return res.status(400).json({
         status: "fail",
         data: "Cannot revoke your own admin access",
@@ -375,7 +375,7 @@ exports.revokeAdminController = async (req, res) => {
 
     // check if target user exists and is admin
 
-    const targetUser = await UserModel.findOne({ clerkUserId })
+    const targetUser = await UserModel.findOne({ keycloakUserId })
       .select("role email")
       .lean();
 
@@ -400,7 +400,7 @@ exports.revokeAdminController = async (req, res) => {
     }
 
     const user = await UserModel.findOneAndUpdate(
-      { clerkUserId: clerkUserId },
+      { keycloakUserId: keycloakUserId },
       { $set: { role: "user" } },
       { new: true },
     ).lean();
@@ -412,7 +412,7 @@ exports.revokeAdminController = async (req, res) => {
     // Log the admin role revocation action
     await AuditLogger.adminRoleRevoked(
       req.user.userId,
-      clerkUserId,
+      keycloakUserId,
       targetUser.role,
       req,
     );

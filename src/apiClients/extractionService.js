@@ -1,28 +1,24 @@
 const fs = require("fs");
 const path = require("path");
 
-const EXTRACTION_BASE_URL =
-  process.env.EXTRACTION_SERVICE_URL || "http://localhost:8800";
-const EXTRACTION_EMAIL = process.env.EXTRACTION_SERVICE_EMAIL;
-const EXTRACTION_PASSWORD = process.env.EXTRACTION_SERVICE_PASSWORD;
+const DIEPA_API_BASE_URL = process.env.DIEPA_API_BASE_URL;
 
-async function extractTextViaService(filePath) {
+async function extractTextViaService(filePath, { structured = false, bearerToken } = {}) {
   const fileBuffer = await fs.promises.readFile(filePath);
   const fileName = path.basename(filePath);
 
   const formData = new FormData();
   formData.append("file", new Blob([fileBuffer]), fileName);
 
-  const headers = { Accept: "application/json" };
+  const headers = {};
 
-  if (EXTRACTION_EMAIL && EXTRACTION_PASSWORD) {
-    const credentials = Buffer.from(
-      `${EXTRACTION_EMAIL}:${EXTRACTION_PASSWORD}`,
-    ).toString("base64");
-    headers["Authorization"] = `Basic ${credentials}`;
+  if (bearerToken) {
+    headers["Authorization"] = `Bearer ${bearerToken}`;
   }
 
-  const res = await fetch(`${EXTRACTION_BASE_URL}/api/extract/text`, {
+  const url = `${DIEPA_API_BASE_URL}/api/extract/text${structured ? "?structured=true" : ""}`;
+
+  const res = await fetch(url, {
     method: "POST",
     headers,
     body: formData,
@@ -33,13 +29,13 @@ async function extractTextViaService(filePath) {
     throw new Error(`Extraction service error (${res.status}): ${errorBody}`);
   }
 
-  const json = await res.json();
+  const data = await res.json();
 
-  if (!json.success) {
-    throw new Error(`Extraction failed: ${json.message || "Unknown error"}`);
+  if (structured) {
+    return data;
   }
 
-  const text = json.data?.extracted_text;
+  const text = typeof data === "string" ? data : data?.extracted_text || data?.text || "";
 
   if (!text || text.trim().length === 0) {
     throw new Error("Extraction service returned empty text.");

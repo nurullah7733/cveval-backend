@@ -28,6 +28,9 @@ module.exports = {
       statements: 80,
     },
   },
+  moduleNameMapper: {
+    "^jwks-rsa$": "<rootDir>/tests/__mocks__/jwks-rsa.js",
+  },
   setupFilesAfterEnv: ["<rootDir>/tests/setup.js"],
   testTimeout: 30000,
 };

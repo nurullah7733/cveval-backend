@@ -29,9 +29,11 @@ const {
 } = require("../controllers/stripeController/stripeController");
 
 const {
-  createUserController,
+  keycloakLoginController,
+  keycloakRefreshTokenController,
+  keycloakLogoutController,
   meUserController,
-} = require("../controllers/usersController/usersController");
+} = require("../controllers/authController/authController");
 const verifyAuthMiddleware = require("../middlewares/authVerifyMiddleware");
 const adminMiddleware = require("../middlewares/adminMiddleware");
 const {
@@ -56,8 +58,12 @@ const router = require("express").Router();
 // Health
 router.get("/health", (_req, res) => res.json({ ok: true }));
 
-// User creation route
-router.get("/create-user", createUserController);
+// Keycloak Auth
+router.post("/auth/login", keycloakLoginController);
+router.post("/auth/refresh", keycloakRefreshTokenController);
+router.post("/auth/logout", keycloakLogoutController);
+
+// User route
 router.get("/me", verifyAuthMiddleware(), meUserController);
 
 //  resume analysis route

@@ -3,7 +3,7 @@ const { Schema, Types } = mongoose;
 
 const ResumeSchema = new Schema(
   {
-    clerkUserId: { type: String },
+    keycloakUserId: { type: String },
     latestAnalysisId: { type: Types.ObjectId, default: null },
 
     provider: { type: String },
@@ -167,14 +167,14 @@ const ResumeSchema = new Schema(
 );
 
 // Useful indexes for querying
-ResumeSchema.index({ clerkUserId: 1, createdAt: -1 });
-ResumeSchema.index({ clerkUserId: 1, filename: 1 });
+ResumeSchema.index({ keycloakUserId: 1, createdAt: -1 });
+ResumeSchema.index({ keycloakUserId: 1, filename: 1 });
 ResumeSchema.index({ "resumeSections.personalInfo.fullName": 1 });
 
-ResumeSchema.index({ clerkUserId: 1 });
+ResumeSchema.index({ keycloakUserId: 1 });
 ResumeSchema.index({ createdAt: -1 });
 ResumeSchema.index({ latestAnalysisId: 1 });
-ResumeSchema.index({ clerkUserId: 1, latestAnalysisId: 1 });
+ResumeSchema.index({ keycloakUserId: 1, latestAnalysisId: 1 });
 ResumeSchema.index({ "resumeSections.personalInfo.email": 1 });
 
 const ResumeModel = mongoose.model("resumes", ResumeSchema);
